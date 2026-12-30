@@ -246,6 +246,27 @@ be a gentler 4.
 
 ---
 
+## Living reef pass
+
+The rules, level data and collision shapes are the same as before. What changed is the picture:
+
+- `src/reef.js` grows each biome (coral reef, kelp trench, hydrothermal vents) and owns the shared
+  water shader: light ripples, sway, swimming and glowing cracks.
+- `src/sea.js` draws the sky, the haze and the sea surface from above and below.
+- New diver, shark, squid and jellyfish. Shadows run on non-touch devices only.
+- Fog starts a little further out, so players can see slightly more than before.
+- `main.js` lowers picture sharpness if frames get slow.
+- Title, deck, stick and boost now match the painted menus. No control moved.
+
+| # | Wrong | How it surfaced |
+|---|---|---|
+| 9 | Lofted bodies were wound inside out, so both shark eyes showed on one side | Close-up screenshots |
+| 10 | The desktop end screen overlapped its own text and buttons | Screenshots at 1280 wide |
+
+Check: a stick-driven bot with predators removed finished all nine dives. It sometimes runs out of air on vent-3, in the old version (2 of 6 runs) as well as the new one (1 of 6).
+
+---
+
 ## Open risks
 
 1. **All dives are locked again.** A fresh save leaves **8 of 9 locked** — only `shelf-1`

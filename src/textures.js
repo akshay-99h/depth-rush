@@ -72,31 +72,6 @@ export function sandTexture() {
   return toTexture(c, { repeat: 3.5 });
 }
 
-// Rock: mottled dark stone with lighter mineral flecks and crack lines.
-export function rockTexture() {
-  const size = 256;
-  const { c, ctx } = canvas(size);
-  ctx.fillStyle = '#5d8298';
-  ctx.fillRect(0, 0, size, size);
-  ctx.globalAlpha = 0.55;
-  valueNoise(ctx, size, 28, 0.3, 5, 4);
-  ctx.globalAlpha = 1;
-  speckle(ctx, size, 260, ['rgba(198,224,238,0.26)', 'rgba(44,74,96,0.34)'], 1, 5, 11);
-
-  ctx.strokeStyle = 'rgba(38,66,88,0.45)';
-  ctx.lineWidth = 2;
-  let s = 99;
-  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  for (let i = 0; i < 9; i++) {
-    ctx.beginPath();
-    let x = rnd() * size, y = rnd() * size;
-    ctx.moveTo(x, y);
-    for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 70; y += (rnd() - 0.5) * 70; ctx.lineTo(x, y); }
-    ctx.stroke();
-  }
-  return toTexture(c, { repeat: 1 });
-}
-
 // Painted marine metal: brushed streaks, weld seams, rust blooms at the waterline.
 export function hullTexture() {
   const size = 512;
@@ -159,43 +134,6 @@ export function brassTexture() {
   return toTexture(c, { repeat: 1 });
 }
 
-// Neoprene wetsuit: matte rubber with a faint weave.
-export function suitTexture() {
-  const size = 128;
-  const { c, ctx } = canvas(size);
-  ctx.fillStyle = '#16323f';
-  ctx.fillRect(0, 0, size, size);
-  ctx.globalAlpha = 0.3;
-  valueNoise(ctx, size, 32, 0.14, 61, 2);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(255,255,255,0.045)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < size; i += 4) {
-    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
-  }
-  return toTexture(c, { repeat: 2 });
-}
-
-// Sharkskin: dark dorsal fading to a pale belly, with dermal stipple.
-export function sharkTexture() {
-  const size = 256;
-  const { c, ctx } = canvas(size);
-  const g = ctx.createLinearGradient(0, 0, 0, size);
-  g.addColorStop(0, '#41566180');
-  g.addColorStop(0.42, '#6d858f');
-  g.addColorStop(0.62, '#aebfc4');
-  g.addColorStop(1, '#e6eeee');
-  ctx.fillStyle = '#6d858f';
-  ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  ctx.globalAlpha = 0.35;
-  speckle(ctx, size, 700, ['rgba(35,55,65,0.35)', 'rgba(230,240,240,0.25)'], 0.5, 1.6, 29);
-  ctx.globalAlpha = 1;
-  return toTexture(c, { repeat: 1 });
-}
-
 // Caustics: bright interference lines, additively blended and scrolled over the
 // seabed. Two layers at different speeds read as moving water light.
 export function causticsTexture() {
@@ -247,4 +185,22 @@ export function glowTexture() {
   GLOW = new THREE.CanvasTexture(c);
   GLOW.colorSpace = THREE.SRGBColorSpace;
   return GLOW;
+}
+
+// A bubble: bright rim, clear middle, one highlight.
+export function bubbleTexture() {
+  const size = 96, m = size / 2;
+  const { c, ctx } = canvas(size);
+  const g = ctx.createRadialGradient(m, m, 0, m, m, m - 2);
+  g.addColorStop(0, 'rgba(255,255,255,0.05)');
+  g.addColorStop(0.7, 'rgba(255,255,255,0.12)');
+  g.addColorStop(0.9, 'rgba(255,255,255,0.95)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath();
+  ctx.ellipse(m * 0.68, m * 0.62, 8, 5, -0.7, 0, Math.PI * 2);
+  ctx.fill();
+  return toTexture(c);
 }

@@ -15,7 +15,7 @@ export const BIOMES = [
     name: 'Continental Shelf',
     blurb: 'Sunlit water over a sand bed. Sharks work the shallows.',
     palette: { shallow: 0x3fb8ea, abyss: 0x0b4076 },
-    depthFade: { fogNearSurface: 24, fogFarSurface: 66, fogNearDeep: 8, fogFarDeep: 30,
+    depthFade: { fogNearSurface: 16, fogFarSurface: 62, fogNearDeep: 11, fogFarDeep: 46,
                  ambientSurface: 1.15, ambientDeep: 0.44, sunSurface: 1.95, sunDeep: 0.4 },
   },
   {
@@ -23,7 +23,7 @@ export const BIOMES = [
     name: 'Kelp Trench',
     blurb: 'A silted cut in the shelf. Squid hang in the murk and rip at your tank.',
     palette: { shallow: 0x2e97cf, abyss: 0x08305e },
-    depthFade: { fogNearSurface: 19, fogFarSurface: 54, fogNearDeep: 6, fogFarDeep: 23,
+    depthFade: { fogNearSurface: 14, fogFarSurface: 50, fogNearDeep: 10, fogFarDeep: 36,
                  ambientSurface: 0.98, ambientDeep: 0.33, sunSurface: 1.65, sunDeep: 0.3 },
   },
   {
@@ -31,7 +31,7 @@ export const BIOMES = [
     name: 'Abyssal Vent',
     blurb: 'Past the light. Your lamp is the only thing down here that is yours.',
     palette: { shallow: 0x2472ac, abyss: 0x041f42 },
-    depthFade: { fogNearSurface: 14, fogFarSurface: 40, fogNearDeep: 4, fogFarDeep: 16,
+    depthFade: { fogNearSurface: 13, fogFarSurface: 42, fogNearDeep: 9, fogFarDeep: 30,
                  ambientSurface: 0.8, ambientDeep: 0.2, sunSurface: 1.3, sunDeep: 0.16 },
   },
 ];
@@ -150,6 +150,7 @@ export function applyLevel(level) {
   });
   CONFIG.parts = { count: level.goal };
   CONFIG.objectiveKind = level.objective;
+  CONFIG.biome = level.biome;
 
   // Size the tank to the dive: the round trip to the bed, plus a constant
   // amount of working air on top. A level may override with `oxygenSeconds`.

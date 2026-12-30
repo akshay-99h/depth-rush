@@ -24,7 +24,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const renderer = createRenderer(canvas);
 const camera = createCamera();
-const { scene, sun, ambient } = createScene();
+const { scene, sun, ambient, sea } = createScene(renderer);
 const audio = new Audio();
 const moveStick = new Stick($('move-stick'), $('move-stick').querySelector('.stick-knob'));
 const lookStick = new Stick($('look-stick'), $('look-stick').querySelector('.stick-knob'));
@@ -38,7 +38,7 @@ const SCREENS = ['landing', 'menu', 'intro', 'alert', 'levels', 'boat', 'deck', 
 let screen = 'landing';
 
 const game = new Game({
-  scene, camera, sun, ambient, moveStick, lookStick, panStick, boatLook, tilt, audio, minimap,
+  scene, camera, sun, ambient, sea, moveStick, lookStick, panStick, boatLook, tilt, audio, minimap,
   hooks: {
     onToast: (t) => hud.toastMessage(t),
     onMode: (mode) => {
@@ -542,8 +542,23 @@ $('btn-end-levels').addEventListener('click', showLevels);
 /* ------------------------------------------------------------------ loop */
 
 let last = performance.now();
+// A phone that cannot keep up gets a slightly softer picture instead of a stutter.
+let pace = 16, settled = 0;
+function keepUp(ms) {
+  if (ms > 250) return;
+  pace += (ms - pace) * 0.04;
+  settled += 1;
+  const now = renderer.getPixelRatio();
+  if (settled < 90 || pace < 25 || now <= 0.8) return;
+  renderer.setPixelRatio(Math.max(0.8, now * 0.78));
+  resize();
+  settled = 0;
+  pace = 16;
+}
+
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
+  if (screen === 'dive' || screen === 'deck') keepUp(now - last);
   last = now;
 
   if (screen === 'boat' || screen === 'deck' || screen === 'dive') {
