@@ -1052,31 +1052,19 @@ export class Game {
     this._placeGauge();
   }
 
-  // Where the diver's body lands on screen, for the oxygen gauge that rides on
-  // it. This has to run after the camera has moved: measured any earlier it uses
-  // last frame's view, and the gauge slides ahead of the diver at speed.
+  // Where the oxygen dial goes: a point just behind the diver's head, on the
+  // tank side, fixed to the body so it turns with them. This has to run after
+  // the camera has moved: measured any earlier it uses last frame's view, and
+  // the dial slides ahead of the diver at speed.
   _placeGauge() {
-    const s = this.state, d = this.diver;
+    const s = this.state, d = this.diver, G = CONFIG.gauge;
     this.camera.updateMatrixWorld();
     d.updateMatrixWorld();
-    const aspect = this.camera.aspect;
-    // Screen position in units of screen height, so angles and lengths are true.
-    const at = (x, y) => {
-      d.localToWorld(_tmp.set(x, y, 0)).project(this.camera);
-      return { x: _tmp.x * 0.5 * aspect, y: -_tmp.y * 0.5, z: _tmp.z };
-    };
-    const mid = at(CONFIG.gauge.bodyMiddle, 0), feet = at(-1.3, 0), head = at(0.8, 0);
-    // One world unit at the diver's distance, whichever way they are turned.
+    d.localToWorld(_tmp.set(G.along, G.out, 0)).project(this.camera);
+    // One metre at the diver's distance, as a share of the screen's height.
     const away = this.camera.position.distanceTo(d.position);
     const unit = 0.5 / (away * Math.tan((this.camera.fov * Math.PI) / 360));
-    // Lean with the body, but never so far that the gauge stands on end: past
-    // CONFIG.gauge.maxLean it eases level again, so a dive straight down has no
-    // sudden flip from one side to the other.
-    const dx = head.x - feet.x, dy = head.y - feet.y;
-    const steep = Math.atan2(Math.abs(dy), Math.abs(dx));
-    const max = CONFIG.gauge.maxLean, up = Math.PI / 2;
-    const lean = (steep < max ? steep : (up - steep) * (max / (up - max))) * Math.sign(dx * dy);
-    s.screen = { x: mid.x / aspect + 0.5, y: mid.y + 0.5, unit, lean, behind: mid.z > 1 };
+    s.screen = { x: _tmp.x * 0.5 + 0.5, y: 0.5 - _tmp.y * 0.5, unit, behind: _tmp.z > 1 };
   }
 
   // The weather over the boat, 0 (clear) to 1 (storm overhead).

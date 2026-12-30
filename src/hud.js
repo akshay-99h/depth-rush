@@ -165,16 +165,16 @@ export class Hud {
     flyTo(src, { x: p.x * innerWidth, y: p.y * innerHeight }, $('btn-checklist'));
   }
 
-  // The gauge lies along the diver's back: centred on the body, leaning with it.
-  // Measured from the middle, because on wide screens the HUD is a centred column.
+  // A round dial by the head that empties like a pie. Placed from the middle,
+  // because on wide screens the HUD is a centred column.
   _paintOxygen(game, s) {
     const p = s.screen;
     if (!p || p.behind) { this.o2.dataset.on = 'false'; return; }
     this.o2.dataset.on = 'true';
-    const G = CONFIG.gauge, px = p.unit * innerHeight;
-    const w = Math.max(G.minPx, Math.min(G.maxPx, px * G.length));
-    this.o2.style.width = `${w}px`;
-    this.o2.style.transform = `translate(${(p.x - 0.5) * innerWidth}px, ${p.y * innerHeight}px) rotate(${p.lean}rad) translate(-50%, ${-G.above * px}px) translateY(-50%)`;
+    const G = CONFIG.gauge;
+    const size = Math.max(G.minPx, Math.min(G.maxPx, p.unit * innerHeight * G.size));
+    this.o2.style.setProperty('--size', `${size.toFixed(1)}px`);
+    this.o2.style.transform = `translate(${(p.x - 0.5) * innerWidth}px, ${p.y * innerHeight}px) translate(-50%, -50%)`;
     const pct = Math.max(0, Math.min(1, s.oxygen / CONFIG.oxygen.max));
     this.o2.style.setProperty('--air', pct.toFixed(3));
     const level = pct < CONFIG.oxygen.redBelow ? 'low' : pct < CONFIG.oxygen.amberBelow ? 'mid' : 'ok';

@@ -240,17 +240,15 @@
   .parts, .sheet, .lb-card, .al-popup, .nudge, #btn-boost, #btn-boost .ic, #end-stars .star { animation: none !important; }
 }
 
-/* ---------- oxygen gauge ----------
-   Drawn here rather than painted, so it stays sharp at any size and can change
-   colour. hud.js lays it along the diver's back every frame. */
-#o2-badge { position: absolute; transform-origin: 0 0; left: 50%; top: 0; height: 24px; display: none; align-items: center; pointer-events: none; will-change: transform;
-  border-radius: 12px; background: #0b3a66; border: 2.5px solid #fff; box-shadow: 0 2px 6px rgba(3,35,70,.45); }
-#o2-badge[data-on="true"] { display: flex; }
-#o2-badge b { padding: 0 6px 0 8px; font-size: 13px; font-weight: 900; line-height: 1; color: #fff; }
-#o2-badge sub { font-size: 9px; vertical-align: -2px; }
-#o2-badge span { flex: 1; height: 11px; margin-right: 5px; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,.22); }
-#o2-badge i { display: block; height: 100%; border-radius: 6px; width: calc(var(--air, 1) * 100%); background: linear-gradient(#8ff0ff, #27b9f2); }
-#o2-badge[data-level="mid"] i { background: linear-gradient(#ffe48a, #ffb41f); }
-#o2-badge[data-level="low"] i { background: linear-gradient(#ff9b8a, #f0402c); }
-#o2-badge[data-level="low"] { border-color: #ff8a78; animation: gasp .7s ease-in-out infinite alternate; }
-@keyframes gasp { to { box-shadow: 0 0 0 6px rgba(240,64,44,.45); } }
+/* ---------- oxygen dial ----------
+   Drawn here rather than painted, so it stays sharp and can change colour.
+   hud.js keeps it beside the diver's head every frame. */
+#o2-badge { --air-color: #35c4f7; position: absolute; left: 50%; top: 0; width: var(--size, 44px); height: var(--size, 44px); display: none; place-items: center; pointer-events: none; will-change: transform;
+  border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 7px rgba(3,35,70,.5);
+  background: conic-gradient(var(--air-color) calc(var(--air, 1) * 360deg), #0b3a66 0); }
+#o2-badge[data-on="true"] { display: grid; }
+#o2-badge b { font-size: 15px; font-weight: 900; line-height: 1; color: #fff; -webkit-text-stroke: 3px #0b3a66; paint-order: stroke fill; }
+#o2-badge sub { font-size: 10px; vertical-align: -3px; }
+#o2-badge[data-level="mid"] { --air-color: #ffb41f; }
+#o2-badge[data-level="low"] { --air-color: #f0402c; animation: gasp .7s ease-in-out infinite alternate; }
+@keyframes gasp { to { box-shadow: 0 0 0 7px rgba(240,64,44,.5); } }
