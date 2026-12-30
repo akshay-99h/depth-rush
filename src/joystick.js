@@ -24,6 +24,8 @@ export class Stick {
       this.x = nx * this.magnitude;
       this.y = -ny * this.magnitude;      // screen-down is world-down
       knob.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
+      base.style.setProperty('--dir', `${Math.atan2(nx, -ny)}rad`);
+      base.style.setProperty('--push', this.magnitude > 0.2 ? '1' : '0');
     };
 
     const release = (e) => {
@@ -32,12 +34,15 @@ export class Stick {
       this._pointerId = null;
       this.x = this.y = this.magnitude = 0;
       knob.style.transform = '';
+      base.dataset.held = 'false';
+      base.style.setProperty('--push', '0');
     };
 
     base.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this._pointerId = e.pointerId;
       this.active = true;
+      base.dataset.held = 'true';
       base.setPointerCapture?.(e.pointerId);
       set(e);
     });
@@ -59,6 +64,8 @@ export class Stick {
     this.x = this.y = this.magnitude = 0;
     this.active = false;
     this.knob.style.transform = '';
+    this.base.dataset.held = 'false';
+    this.base.style.setProperty('--push', '0');
   }
 }
 
@@ -133,5 +140,7 @@ export function bindKeyboard(move, look, setBoost) {
     setBoost(keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space'));
   };
   addEventListener('keydown', (e) => { keys.add(e.code); sync(); });
+  // Switching tabs mid-swim never sends the key-up, which left the diver swimming.
+  addEventListener('blur', () => { keys.clear(); sync(); });
   addEventListener('keyup', (e) => { keys.delete(e.code); sync(); });
 }

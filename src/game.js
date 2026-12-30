@@ -35,17 +35,6 @@ const _yawEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _colShallow = new THREE.Color();
 const _colDeep = new THREE.Color();
 
-// Boat parts have illustrated silhouettes in the checklist. These resources
-// only exist as 3D pickups, so use a compact emoji fallback whenever they are
-// named in the HUD or a toast.
-const RESOURCE_EMOJI = Object.freeze({
-  air: '🫧',
-  fins: '🦶',
-  light: '🔦',
-  beacon: '📡',
-  crate: '📦',
-});
-
 // Gameplay proximity. On the plane the diver cannot steer in Z, so Z must not
 // count against reaching something — otherwise an item a couple of metres off
 // the plane is simply unreachable. Collision stays honestly 3D.
@@ -366,12 +355,12 @@ export class Game {
         this.audio.installed();
         if (this.objective === 'beacon') {
           s.carrying.push('beacon');
-          this.hooks.onToast?.(`Beacon aboard — ${s.carrying.length} loaded`);
+          this.hooks.onToast?.(`Beacon aboard, ${s.carrying.length} loaded`);
         } else if (this.objective === 'haul') {
           s.carrying.shift();
           s.delivered += 1;
           this._stowCrate();
-          this.hooks.onToast?.(`Crate secured — ${s.delivered}/${this.partsTotal}`);
+          this.hooks.onToast?.(`Crate secured, ${s.delivered}/${this.partsTotal}`);
           if (s.delivered >= this.partsTotal) return this._end('win', 'Cargo delivered. The boat sails.', 'win');
         } else {
           const id = s.carrying.shift();
@@ -600,7 +589,7 @@ export class Game {
         c.mesh.scale.setScalar(0.8);
         this.diver.add(c.mesh);
         this.audio.partFound();
-        this.hooks.onToast?.(`${RESOURCE_EMOJI.crate} Crate on the line — you are slow now`);
+        this.hooks.onToast?.(`Crate on the line. You are slower now.`);
         break;
       }
     }
@@ -611,13 +600,13 @@ export class Game {
       this.audio.pickup();
       if (item.kind === 'tank') {
         s.oxygen = Math.min(CONFIG.oxygen.max, s.oxygen + CONFIG.oxygen.tankRefill);
-        this.hooks.onToast?.(`${RESOURCE_EMOJI.air} Spare air tank`);
+        this.hooks.onToast?.(`Spare air tank`);
       } else if (item.kind === 'fins') {
         s.finStacks = Math.min(CONFIG.fins.maxStacks, s.finStacks + 1);
-        this.hooks.onToast?.(`${RESOURCE_EMOJI.fins} Fins — faster this dive`);
+        this.hooks.onToast?.(`Fins found. You swim faster this dive.`);
       } else {
         s.lightStacks = Math.min(CONFIG.floodlight.maxStacks, s.lightStacks + 1);
-        this.hooks.onToast?.(`${RESOURCE_EMOJI.light} Floodlight — you can see further`);
+        this.hooks.onToast?.(`Floodlight found. You can see further.`);
       }
     }
 
@@ -635,7 +624,7 @@ export class Game {
         return this._end('win', 'Survey called in. The boat sails.', 'win');
       }
       const a = this.boatAction;
-      this.hooks.onToast?.(a.enabled ? `Aboard — hold ${a.label}` : 'Aboard — tank refilled');
+      this.hooks.onToast?.(a.enabled ? `Aboard. Hold ${a.label}.` : 'Aboard. Your tank is full.');
       return;
     }
 
@@ -678,7 +667,7 @@ export class Game {
     });
     this.audio.installed();
     for (let i = 0; i < 6; i++) this._emitBubble(anchor.x, anchor.y + 0.5, anchor.z, true);
-    this.hooks.onToast?.(`${RESOURCE_EMOJI.beacon} Beacon planted — ${s.planted}/${this.partsTotal}`);
+    this.hooks.onToast?.(`Beacon planted, ${s.planted}/${this.partsTotal}`);
   }
 
   _stowCrate() {
@@ -775,7 +764,7 @@ export class Game {
           s.oxygen = Math.max(0, s.oxygen - spec.oxygenBite);
           if (spec.slowFactor) s.stunTimer = 1.2;
           this.audio.danger();
-          this.hooks.onToast?.(`${spec.label} — ${spec.oxygenBite} air lost`);
+          this.hooks.onToast?.(`${spec.label}: ${spec.oxygenBite} air lost`);
           this.hooks.onHit?.();
         }
       }
@@ -802,7 +791,7 @@ export class Game {
     } else {
       s.oxygen = Math.min(CONFIG.oxygen.max, s.oxygen + CONFIG.oxygen.tankRefill);
       this.audio.pickup();
-      this.hooks.onToast?.(`${RESOURCE_EMOJI.air} Air pocket`);
+      this.hooks.onToast?.(`Air pocket`);
     }
   }
 
@@ -952,14 +941,6 @@ export class Game {
     this.o2Bar.position.set(p.x, p.y + 1.15, p.z);
     this.o2Bar.quaternion.copy(this.camera.quaternion);
 
-    // Where the diver lands on screen, so the DOM oxygen badge can ride with
-    // them. Normalised 0..1 from the top-left; `behind` means off-camera.
-    _tmp.set(p.x, p.y + 1.45, p.z).project(this.camera);
-    s.screen = {
-      x: (_tmp.x * 0.5 + 0.5),
-      y: (-_tmp.y * 0.5 + 0.5),
-      behind: _tmp.z > 1,
-    };
     this.o2Fill.scale.x = Math.max(0.001, pct);
     this.o2Fill.position.x = -(1.32 * (1 - pct)) / 2;
     this.o2Fill.material.color.setHex(
@@ -1068,6 +1049,34 @@ export class Game {
       this.camera.lookAt(_look);
     }
     this.sea?.update(this.camera, this.scene.fog.color, this._storm());
+    this._placeGauge();
+  }
+
+  // Where the diver's body lands on screen, for the oxygen gauge that rides on
+  // it. This has to run after the camera has moved: measured any earlier it uses
+  // last frame's view, and the gauge slides ahead of the diver at speed.
+  _placeGauge() {
+    const s = this.state, d = this.diver;
+    this.camera.updateMatrixWorld();
+    d.updateMatrixWorld();
+    const aspect = this.camera.aspect;
+    // Screen position in units of screen height, so angles and lengths are true.
+    const at = (x, y) => {
+      d.localToWorld(_tmp.set(x, y, 0)).project(this.camera);
+      return { x: _tmp.x * 0.5 * aspect, y: -_tmp.y * 0.5, z: _tmp.z };
+    };
+    const mid = at(CONFIG.gauge.bodyMiddle, 0), feet = at(-1.3, 0), head = at(0.8, 0);
+    // One world unit at the diver's distance, whichever way they are turned.
+    const away = this.camera.position.distanceTo(d.position);
+    const unit = 0.5 / (away * Math.tan((this.camera.fov * Math.PI) / 360));
+    // Lean with the body, but never so far that the gauge stands on end: past
+    // CONFIG.gauge.maxLean it eases level again, so a dive straight down has no
+    // sudden flip from one side to the other.
+    const dx = head.x - feet.x, dy = head.y - feet.y;
+    const steep = Math.atan2(Math.abs(dy), Math.abs(dx));
+    const max = CONFIG.gauge.maxLean, up = Math.PI / 2;
+    const lean = (steep < max ? steep : (up - steep) * (max / (up - max))) * Math.sign(dx * dy);
+    s.screen = { x: mid.x / aspect + 0.5, y: mid.y + 0.5, unit, lean, behind: mid.z > 1 };
   }
 
   // The weather over the boat, 0 (clear) to 1 (storm overhead).

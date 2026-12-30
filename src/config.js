@@ -49,6 +49,9 @@ export const CONFIG = {
     pitchClamp: 1.2,          // ~69 degrees, so you never flip over the top
   },
 
+  // The oxygen gauge that rides on the diver. Lengths are in metres of diver.
+  gauge: { bodyMiddle: -0.2, length: 1.75, above: 0.72, maxLean: 0.9, minPx: 104, maxPx: 190 },
+
   diver: {
     speed: 2.8,               // metres / second at full stick
     accel: 7.5,

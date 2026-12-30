@@ -40,7 +40,7 @@ export const LEVELS = [
   // ---- Continental Shelf -------------------------------------------------
   {
     id: 'shelf-1', biome: 'shelf', name: 'Shakedown', objective: 'salvage',
-    brief: 'Four boat parts on the sand. Learn the stick, the eye and the tank.',
+    brief: 'Four boat parts on the sand. Learn to steer and watch your tank.',
     training: { skill: 'Air discipline', brief: "Surface before your tank drops below a quarter.",
       metric: 'minAir', compare: 'gte', target: 25, unit: '%' },
     world: { halfWidth: 13, halfDepth: 13, seabedY: -20 },
