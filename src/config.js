@@ -49,6 +49,10 @@ export const CONFIG = {
     pitchClamp: 1.2,          // ~69 degrees, so you never flip over the top
   },
 
+  // The oxygen dial by the diver's head. Metres from the middle of the body:
+  // `along` towards the head, `out` from the back.
+  gauge: { along: 0.72, out: 0.68, size: 0.66, minPx: 42, maxPx: 60 },
+
   diver: {
     speed: 2.8,               // metres / second at full stick
     accel: 7.5,

@@ -75,36 +75,6 @@
   /* ---------- underwater HUD ----------
      A single top row — gear, boat progress, storm clock — with the checklist
      bubble under the clock. The 3D scene renders behind all of it. */
-  .uw-gear {
-    position: absolute; top: calc(var(--safe-t) + 16px); left: 5.5%;
-    width: 10%; max-width: 46px; pointer-events: auto; line-height: 0;
-  }
-  .uw-gear img { width: 100%; height: auto; display: block;
-                 filter: drop-shadow(0 2px 5px rgba(4,50,90,0.4)); }
-
-  /* Rebuilt from the artwork so the caption is real text. */
-  .uw-prog {
-    position: absolute; top: calc(var(--safe-t) + 24px); left: 20%; right: 26.5%;
-    height: clamp(13px, 3.6vw, 19px);
-    border-radius: 999px; overflow: hidden;
-    background: linear-gradient(180deg, #2fe2ff 0%, #17cdf5 100%);
-    box-shadow: inset 0 -0.12em 0 rgba(10,70,100,0.14), 0 1px 3px rgba(4,50,90,0.35);
-  }
-  .uw-prog-label {
-    position: absolute; inset: 0; display: grid; place-items: center;
-    font-size: clamp(7px, 2.1vw, 10px); font-weight: 800;
-    letter-spacing: 0.08em; color: #06263c; white-space: nowrap;
-  }
-  /* The artwork's navy cap at the left end is the empty state; the fill grows
-     out of it rather than sitting on top of it. */
-  #ship-fill {
-    position: absolute; left: 0.3%; top: 3%; height: 94%; width: 6.2%;
-    min-width: 6.2%; max-width: 99.4%;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #3c4a72 0%, #26304f 100%);
-    transition: width 0.35s ease;
-  }
-
   /* No font ships with the build, so the clock is set in the heaviest system
      face with the artwork's navy outline rebuilt as a stroke. */
   .uw-timer {
@@ -116,114 +86,6 @@
   }
   .uw-timer[data-late="true"]     { color: #ffd15c; }
   .uw-timer[data-late="critical"] { color: #ff6b76; animation: throb 1s infinite; }
-
-  /* ---------- underwater checklist ---------- */
-  #uw-list-wrap { position: absolute; top: calc(var(--safe-t) + 78px); right: 4.5%; width: 14%; max-width: 62px; }
-  .uw-listbtn { position: relative; z-index: 3; width: 100%; pointer-events: auto; line-height: 0; display: block; }
-  .uw-listbtn img { width: 100%; height: auto; display: block;
-                    filter: drop-shadow(0 3px 7px rgba(4,50,90,0.4)); }
-  #uw-pill {
-    position: absolute; left: 6%; right: 6%; top: 60%;
-    /* The pill's head starts 60% of the way down the bubble button, and the top
-       padding carries the first circle clear of the remaining 40%. */
-    z-index: 2; display: none; padding: 48% 0 12%;
-    border-radius: 999px; border: 2px solid rgba(255,255,255,0.9);
-    background: linear-gradient(180deg, #cdeeff 0%, #7fd2fb 42%, #4bb4f0 100%);
-    box-shadow: 0 6px 16px rgba(4,50,90,0.32);
-  }
-  /* The ring is a border, not a box-shadow: a shadow ring is drawn outside the
-     box and takes no space, so neighbouring rings ate the gap and collided.
-     Percentage margins resolve against the pill's width, which is a real number
-     here — a percentage row-gap would resolve against its auto height, i.e. 0. */
-  .uw-slot {
-    position: relative; display: block; width: 54%; margin: 0 auto 12%;
-    aspect-ratio: 1; border-radius: 50%;
-    background: #ffffff; border: 3px solid #ffffff;
-    box-shadow: 0 1px 3px rgba(4,50,90,0.28);
-    transition: border-color 0.25s ease;
-  }
-  .uw-slot:last-child { margin-bottom: 0; }
-  .uw-slot img { position: absolute; inset: 11%; width: 78%; height: 78%; object-fit: contain; }
-  /* Not yet found: drained. Found: full colour. Fitted: the ring turns green.
-     A slot this dive does not use keeps its ring and drops the icon, so the
-     pill is the same length every run. */
-  .uw-slot[data-state="unknown"] img { filter: grayscale(1) opacity(0.4); }
-  .uw-slot[data-state="installed"] { border-color: #3fd15c; }
-  .uw-slot[data-state="empty"] img { display: none; }
-
-  #uw-pill[data-on="true"] { display: block; animation: pillOpen 320ms cubic-bezier(0.2,1.15,0.35,1) both; }
-  #uw-pill[data-on="closing"] { display: block; animation: pillClose 190ms ease-in both; }
-  /* Its own keyframes, not the beige pill's: those centre an absolutely
-     positioned slot with translate(-50%,-50%), and these slots sit in normal
-     flow. Borrowing them shunted every circle half its width to the left. */
-  #uw-pill[data-on="true"] .uw-slot {
-    animation: uwSlotPop 240ms cubic-bezier(0.2,1.5,0.4,1) both;
-    animation-delay: calc(110ms + var(--i) * 45ms);
-  }
-  @keyframes uwSlotPop {
-    from { opacity: 0; transform: scale(0.35); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-  /* Reduced motion: no stagger either — waiting a third of a second for the
-     last item is exactly the delay the preference asks us to drop. */
-  @media (prefers-reduced-motion: reduce) {
-    #uw-pill[data-on="true"], #uw-pill[data-on="closing"],
-    #uw-pill[data-on="true"] .uw-slot { animation-duration: 1ms; animation-delay: 0ms; }
-  }
-
-  /* ---------- oxygen badge ----------
-     Pinned to the diver's projected screen position each frame. */
-  #o2-badge { position: fixed; width: 34%; max-width: 150px; margin-left: 1.5%; display: none; }
-  #o2-badge[data-on="true"] { display: block; }
-  #o2-badge > img { width: 100%; height: auto; display: block;
-                    filter: drop-shadow(0 2px 5px rgba(4,50,90,0.35)); }
-  .o2-fill {
-    position: absolute; left: 28.27%; top: 30.72%; height: 40.52%; width: 63.03%;
-    background-size: 100% 100%; background-repeat: no-repeat;
-    transform-origin: left center;
-  }
-
-
-  /* ---------- underwater settings ----------
-     The blue panel ships fully composed, so it is used whole and only the two
-     toggles are overlaid: a blank track (which covers the painted knob) plus a
-     knob that slides. Home and Play get transparent hit areas over the artwork. */
-  #modal-uw-settings { position: fixed; inset: 0; display: none; z-index: 70; }
-  #modal-uw-settings[data-on="true"] { display: block; }
-  #modal-uw-settings .scrim { position: absolute; inset: 0; background: rgba(4,45,85,0.26); }
-  .uwp-panel {
-    position: absolute; left: 50%; top: 30%; transform: translateX(-50%);
-    width: 62%; max-width: 300px;
-  }
-  .uwp-bg { width: 100%; height: auto; display: block;
-            filter: drop-shadow(0 12px 26px rgba(4,45,85,0.4)); }
-  .uwp-toggle {
-    position: absolute; left: 48.7%; width: 36.7%;
-    transform: translateY(-50%); pointer-events: auto; line-height: 0;
-  }
-  .uwp-r1 { top: 35.4%; }
-  .uwp-r2 { top: 57.2%; }
-  .uwp-toggle img.tr { width: 100%; height: auto; display: block; transition: filter 0.18s ease; }
-  .uwp-toggle img.kn {
-    position: absolute; top: 50%; width: 34.16%; height: auto;
-    transform: translateY(-50%);
-    transition: left 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
-  }
-  .uwp-toggle[data-on="true"]  img.kn { left: 61.43%; }
-  .uwp-toggle[data-on="false"] img.kn { left: 4.41%; }
-  .uwp-toggle[data-on="false"] img.tr { filter: grayscale(0.6) brightness(0.9); }
-  .uwp-icon {
-    position: absolute; left: 21.4%; width: 19.5%; height: auto;
-    transform: translateY(-50%);
-  }
-  .uwp-btn {
-    position: absolute; width: 22%; pointer-events: auto; line-height: 0;
-    transition: transform 0.08s ease;
-  }
-  .uwp-btn:active { transform: scale(0.92); }
-  .uwp-btn img { width: 100%; height: auto; display: block; }
-  #uw-home { left: 27%; top: 74%; }
-  #uw-play { left: 51%; top: 74%; }
 
   /* ---------- deck (3D boat view) ----------
      The original mid-run surfacing screen. The painted home screen is the
@@ -242,24 +104,6 @@
     display: grid; grid-template-columns: 1fr 1fr; gap: 12px; pointer-events: auto;
   }
   /* The same moulded buttons as the painted screens. */
-  .big-btn {
-    height: 60px; border-radius: 999px; position: relative; overflow: hidden;
-    font-family: 'Arial Black', 'Helvetica Neue', var(--ui); font-size: 18px; font-weight: 900;
-    color: #fff; border: 2.5px solid #fff; text-shadow: 0 2px 2px rgba(0,40,70,0.4);
-    background: linear-gradient(180deg, #63c4f5 0%, #2f97e0 52%, #1c74bd 100%);
-    box-shadow: inset 0 3px 3px rgba(255,255,255,0.45), 0 5px 12px rgba(4,40,80,0.4);
-    transition: transform 0.08s ease;
-  }
-  .big-btn:active { transform: scale(0.97); }
-  .big-btn.primary { background: linear-gradient(180deg, #a6e05a 0%, #74c52f 52%, #4f9f1c 100%); }
-  .big-btn:disabled { color: #dbe8f0; background: linear-gradient(180deg, #8ba7b8 0%, #6c899b 100%); border-color: rgba(255,255,255,0.65); }
-  .big-btn:focus-visible, #btn-scout:focus-visible, #btn-recentre:focus-visible, #btn-boost:focus-visible { outline: 3px solid #ffd15c; outline-offset: 3px; }
-  #btn-deck-repair .fill {
-    position: absolute; inset: 0; width: var(--fill, 0%);
-    background: rgba(255,179,64,0.4); pointer-events: none; transition: width 0.05s linear;
-  }
-  #btn-deck-repair span { position: relative; }
-
   /* ---------- boat scouting ---------- */
   #boat-look { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
   .stick-base.small { width: 88px; height: 88px; bottom: calc(var(--safe-b) + 92px); }
@@ -269,23 +113,8 @@
   #pan-stick { left: 16px; }
   #screen-deck:not([data-scout="on"]) #pan-stick,
   #screen-deck:not([data-scout="on"]) #btn-recentre { display: none; }
-  #btn-scout {
-    position: absolute; left: 16px; bottom: calc(var(--safe-b) + 92px);
-    height: 44px; padding: 0 20px; border-radius: 999px; pointer-events: auto;
-    background: rgba(9,58,104,0.72); border: 2px solid rgba(255,255,255,0.85); color: #fff;
-    font-size: 14px; font-weight: 800;
-  }
-  #screen-deck[data-scout="on"] #btn-scout {
-    background: #ffc83d; border-color: #fff; color: #4a3000;
-    bottom: calc(var(--safe-b) + 190px);
-  }
   #screen-deck[data-scout="on"] #boat-status { bottom: calc(var(--safe-b) + 244px); }
   #screen-deck[data-scout="on"] #scout-hint { bottom: calc(var(--safe-b) + 278px); }
-  #btn-recentre {
-    position: absolute; left: 116px; bottom: calc(var(--safe-b) + 112px);
-    width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-    pointer-events: auto; background: rgba(9,58,104,0.72); border: 2px solid rgba(255,255,255,0.85); color: #fff;
-  }
   /* Shown on arriving at the boat, then faded out — the controls are
      discoverable enough that a permanent label is just clutter. */
   #scout-hint {
@@ -321,17 +150,6 @@
     pointer-events: none;
   }
   #look-stick .stick-knob { background: rgba(255,179,64,0.8); box-shadow: 0 0 0 6px rgba(255,179,64,0.12); }
-  #btn-boost {
-    position: absolute; bottom: calc(var(--safe-b) + 36px); left: 50%; transform: translateX(-50%);
-    width: 84px; height: 84px; border-radius: 50%; pointer-events: auto; touch-action: none;
-    border: 3px solid #fff; color: #fff; font-size: 14px; font-weight: 900;
-    text-shadow: 0 1px 2px rgba(110,50,0,0.6);
-    background: radial-gradient(circle at 40% 26%, #ffe08a 0%, #ffb02e 46%, #ea7d12 100%);
-    box-shadow: inset 0 3px 3px rgba(255,255,255,0.5), 0 5px 12px rgba(0,30,70,0.4);
-  }
-  #btn-boost[data-state="active"] { filter: brightness(1.18); box-shadow: 0 0 0 7px rgba(255,190,70,0.35), 0 5px 12px rgba(0,30,70,0.4); }
-  #btn-boost[data-state="cooling"] { filter: grayscale(0.85); opacity: 0.55; }
-
   #dive-hint {
     position: absolute; left: 50%; transform: translateX(-50%);
     bottom: calc(var(--safe-b) + 152px);
@@ -494,10 +312,6 @@
     transform: translateX(-50%);
     filter: drop-shadow(0 10px 16px rgba(4,60,95,0.28));
   }
-  .ss-gear {
-    position: absolute; top: calc(var(--safe-t) + 22px); left: 6%;
-    width: 9%; max-width: 46px; pointer-events: auto; line-height: 0;
-  }
   .ss-start {
     position: absolute; left: 50%; top: 68.5%; transform: translateX(-50%);
     min-width: 46%; font-size: clamp(16px, 5.6vw, 27px);
@@ -510,17 +324,6 @@
   }
   .ss-levels[hidden] { display: none; }
   .ss-levels:active { transform: translateX(-50%) translateY(0.06em) scale(0.975); }
-  .ss-gear img { width: 100%; height: auto; display: block;
-                 filter: drop-shadow(0 2px 5px rgba(6,45,70,0.45)); }
-
-  /* still used by the level-select and end screens */
-  .menu-btn {
-    width: 240px; height: 56px; border-radius: 16px;
-    font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
-    border: 1px solid var(--stroke); background: var(--chip); color: var(--ink);
-  }
-  .menu-btn.primary { background: var(--ok); color: var(--abyss); border-color: transparent; }
-
   /* ---------- level select ----------
      Same system as the rest: painted harbour behind, pale cards over it, real
      text throughout, CSS chips and buttons. */
@@ -545,13 +348,6 @@
     font-size: clamp(17px, 5.4vw, 26px); letter-spacing: 0.03em; color: #fff;
     -webkit-text-stroke: 0.11em #10456f; paint-order: stroke fill;
   }
-  #btn-levels-back {
-    width: 2.2em; height: 2.2em; flex: none; border-radius: 50%;
-    display: grid; place-items: center; font-size: clamp(14px, 4.4vw, 20px);
-    color: #10456f; background: rgba(255,255,255,0.92);
-    box-shadow: 0 2px 5px rgba(4,40,70,0.35);
-  }
-  #btn-levels-back:active { transform: scale(0.93); }
   #levels-list { max-width: var(--ui-max); margin: 0 auto; }
 
   .biome { margin-bottom: 20px; }
@@ -637,22 +433,6 @@
   .lvl .rating { display: block; margin-top: 0.4em; }
   .lvl .brief { display: block; font-size: 0.85em; color: #cfe0ff; font-weight: 700; margin-top: 0.4em;
                 line-height: 1.42; text-shadow: 0 1px 2px rgba(8,20,70,0.4); }
-  .lvl .trains {
-    display: inline-flex; align-items: baseline; gap: 0.4em; margin-top: 0.55em;
-    padding: 0.34em 0.62em; border-radius: 0.6em;
-    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
-  }
-  .lvl .trains .lab { color: #8fb4ff; letter-spacing: 0.09em; text-transform: uppercase; font-size: 0.66em; font-weight: 900; }
-  .lvl .trains .skill { color: #ffffff; font-weight: 900; font-size: 0.8em; }
-  .lvl .stats { display: flex; flex-wrap: wrap; gap: 0.34em; margin-top: 0.6em; }
-  .lvl .stats span {
-    font-size: 0.7em; color: #cfe0ff; font-weight: 700;
-    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);
-    border-radius: 0.45em; padding: 0.26em 0.5em;
-  }
-  .lvl .stats span b { color: #ffffff; font-weight: 900; }
-  .lvl .stats span.foe b { color: #ff9a90; }
-
   .lvl[data-locked="true"] {
     border-color: rgba(255,255,255,0.55);
     background: linear-gradient(180deg, #4a5f86 0%, #3d5074 55%, #354566 100%);
@@ -701,70 +481,6 @@
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: cover; object-position: center;
   }
-  .hs-gear {
-    position: absolute; top: calc(var(--safe-t) + 22px); left: 6%;
-    width: 9%; max-width: 46px; pointer-events: auto; line-height: 0;
-  }
-  .hs-icon { position: absolute; right: 5%; width: 11%; max-width: 56px; pointer-events: auto; line-height: 0; z-index: 3; }
-  .hs-help { top: calc(var(--safe-t) + 18px); }
-  .hs-list { top: calc(var(--safe-t) + 74px); }
-  .hs-gear img, .hs-icon img {
-    width: 100%; height: auto; display: block;
-    filter: drop-shadow(0 2px 5px rgba(6,45,70,0.42));
-  }
-
-  /* ---------- checklist pill ----------
-     Centred on the checklist button (button centre sits 10.5% in from the right,
-     so the wider pill is inset less) and painted beneath it, so it unrolls from
-     behind the button rather than appearing beside it. */
-  .cl-pill {
-    position: absolute; right: 4.75%; top: calc(var(--safe-t) + 92px);
-    width: 11.5%; max-width: 58px; z-index: 2; display: none;
-  }
-  .cl-pill-bg { width: 100%; height: auto; display: block;
-                filter: drop-shadow(0 4px 10px rgba(6,45,70,0.35)); }
-  .cl-slot {
-    position: absolute; left: 50%; top: var(--y);
-    transform: translate(-50%, -50%); width: 62%; line-height: 0;
-  }
-  .cl-slot img { width: 100%; height: auto; display: block; }
-  /* Not yet recovered: drained of colour rather than hidden, so the player can
-     see what they are still hunting for. */
-  .cl-slot[data-state="unknown"] { filter: grayscale(0.85) brightness(1.05) opacity(0.55); }
-  .cl-slot[data-state="carried"] { filter: drop-shadow(0 0 5px rgba(255,179,64,0.95)); }
-  .cl-slot[hidden] { display: none; }
-
-  .cl-pill[data-on="true"] {
-    display: block;
-    animation: pillOpen 320ms cubic-bezier(0.2, 1.15, 0.35, 1) both;
-  }
-  .cl-pill[data-on="closing"] {
-    display: block;
-    animation: pillClose 190ms ease-in both;
-  }
-  /* Revealed with clip-path rather than scaleY so the circles keep their shape
-     on the way down. */
-  @keyframes pillOpen {
-    from { clip-path: inset(0 0 100% 0); opacity: 0; transform: translateY(-5px); }
-    to   { clip-path: inset(0 0 0 0);    opacity: 1; transform: none; }
-  }
-  @keyframes pillClose {
-    from { clip-path: inset(0 0 0 0);    opacity: 1; }
-    to   { clip-path: inset(0 0 100% 0); opacity: 0; }
-  }
-  .cl-pill[data-on="true"] .cl-slot {
-    animation: slotPop 240ms cubic-bezier(0.2, 1.5, 0.4, 1) both;
-    animation-delay: calc(110ms + var(--i) * 45ms);
-  }
-  @keyframes slotPop {
-    from { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
-    to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .cl-pill[data-on="true"], .cl-pill[data-on="closing"],
-    .cl-pill[data-on="true"] .cl-slot { animation-duration: 1ms; animation-delay: 0ms; }
-  }
-
   /* home screen actions: DIVE alone, as designed. Repair is not here — the
      home screen is pre-dive, and fitting happens on the deck you surface onto. */
   .hs-actions {
@@ -802,9 +518,6 @@
     font-size: clamp(12px, 3.9vw, 18px); font-weight: 800; line-height: 1.45;
     text-shadow: 0 1px 2px rgba(8,20,70,0.55);
   }
-  .al-ok { position: absolute; right: 5%; top: calc(100% + 8px);
-           font-size: clamp(11px, 3.5vw, 16px); }
-
   /* ---------- level briefing ----------
      The alert box's panel without its red header: same blue body, same rim and
      shadow, so the two read as one family. Shown on Dive, and it counts itself
@@ -856,19 +569,6 @@
   .lb-card .stats span b { color: #ffffff; font-weight: 900; }
   .lb-card .stats span.foe b { color: #ff9a90; }
 
-  /* The countdown replaces the CTA: it starts on its own. */
-  #lb-countdown {
-    margin-top: 1.1em; padding-top: 0.9em; text-align: center;
-    border-top: 1px solid rgba(255,255,255,0.18);
-    font-size: 0.92em; font-weight: 800; color: #cfe0ff;
-  }
-  #lb-count {
-    display: inline-block; min-width: 1.5em;
-    font-family: 'Arial Black', Impact, var(--ui); font-weight: 900;
-    font-size: 1.45em; color: #ffffff; line-height: 1;
-    text-shadow: 0 2px 3px rgba(8,20,70,0.5);
-  }
-
   /* ---------- how-to-play ----------
      The whole scroll ships as one image, close button included, so the only
      thing built here is a hit area over the painted X. Measured off the
@@ -908,134 +608,6 @@
   }
   #btn-help-close:active { transform: scale(0.92); }
 
-  /* ---------- settings ----------
-     Composed from the separate parts rather than the one flattened panel, so
-     the toggles can actually move: blank panel, keyed title, the two icon
-     buttons, a track with its knob lifted off it, and PLAY. */
-  #modal-settings { position: fixed; inset: 0; display: none; z-index: 70; }
-  #modal-settings[data-on="true"] { display: block; }
-  #modal-settings .scrim { position: absolute; inset: 0; background: rgba(4,40,70,0.28); }
-
-  .sp-panel {
-    position: absolute; left: 50%; top: 31.5%; transform: translateX(-50%);
-    width: 55%; max-width: 292px;
-  }
-  .sp-bg { width: 100%; height: auto; display: block;
-           filter: drop-shadow(0 12px 26px rgba(4,40,70,0.38)); }
-  /* Real text on the panel's banner rather than a keyed-out image of it. */
-  .sp-title, .uwp-title {
-    position: absolute; left: 8%; right: 8%; top: 4.4%; text-align: center;
-    font-family: 'Arial Black', Impact, var(--ui); font-weight: 900;
-    font-size: clamp(15px, 5vw, 25px); letter-spacing: 0.04em;
-    color: #ffffff; paint-order: stroke fill;
-  }
-  .sp-title { -webkit-text-stroke: 0.14em #5f9c22; }
-  .uwp-title { top: 5.6%; color: #7ecdf5; -webkit-text-stroke: 0.13em #ffffff; }
-
-  .sp-r1 { top: 38.6%; }
-  .sp-r2 { top: 64.4%; }
-  .sp-icon {
-    position: absolute; left: 23.5%; width: 17.6%; height: auto;
-    transform: translateY(-50%);
-  }
-  .sp-toggle {
-    position: absolute; left: 48.2%; width: 40%;
-    transform: translateY(-50%); pointer-events: auto; line-height: 0;
-  }
-  .sp-track { width: 100%; height: auto; display: block; transition: filter 0.18s ease; }
-  /* knob geometry taken from the source toggle: 38.37% of the track's width,
-     resting 2.33% in from either end. */
-  .sp-knob {
-    position: absolute; top: 50%; width: 38.37%; height: auto;
-    transform: translateY(-50%);
-    transition: left 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
-  }
-  .sp-toggle[data-on="true"]  .sp-knob { left: 59.3%; }
-  .sp-toggle[data-on="false"] .sp-knob { left: 2.33%; }
-  .sp-toggle[data-on="false"] .sp-track { filter: grayscale(0.72) brightness(0.86); }
-
-  .sp-play {
-    position: absolute; left: 50%; top: 92.1%;
-    transform: translate(-50%, -50%); min-width: 50%;
-    font-size: clamp(12px, 3.9vw, 19px);
-  }
-  .sp-play:active { transform: translate(-50%, -50%) scale(0.965); }
-
-  /* ---------- game over / end ----------
-     One blank scroll, derived from the shark screen with its content painted
-     out, and everything on it placed as a percentage of that image: the cause
-     icon, the two lines of copy, the stats card, and RETRY. Positions are taken
-     from the composed artwork. */
-  #screen-end { display: none; padding: 0; background: #4bb4e6; overflow: hidden; }
-  #screen-end[data-on="true"] { display: block; }
-  #go-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-
-  #end-icon {
-    position: absolute; left: 50%; top: 25.2%; width: 19%;
-    height: auto; transform: translateX(-50%);
-    filter: drop-shadow(0 4px 8px rgba(60,40,20,0.28));
-  }
-  /* The display face is not one we ship, so the closest heavy system stack is
-     used with the artwork's white outline rebuilt as a stroke. */
-  #end-title {
-    position: absolute; left: 8%; right: 8%; top: 34.4%;
-    text-align: center; line-height: 1;
-    font-family: 'Arial Black', Impact, var(--ui);
-    font-size: clamp(26px, 9vw, 46px); font-weight: 900; letter-spacing: 0.01em;
-    color: #d92b1e; -webkit-text-stroke: 5px #ffffff; paint-order: stroke fill;
-  }
-  #end-reason {
-    position: absolute; left: 10%; right: 10%; top: 39.9%;
-    text-align: center; font-size: clamp(13px, 4.3vw, 19px); font-weight: 800;
-    color: #123a63; letter-spacing: -0.01em;
-  }
-
-  #end-card {
-    position: absolute; left: 26.5%; right: 21.5%; top: 45.3%;
-    background: rgba(222,235,236,0.94); border-radius: 18px;
-    padding: 3.5% 5% 1.5%;
-    box-shadow: 0 4px 14px rgba(60,45,25,0.18);
-  }
-  .go-row {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-    padding-bottom: 3%; margin-bottom: 13%;
-    border-bottom: 2px solid rgba(140,190,215,0.75);
-    font-size: clamp(10px, 3.4vw, 15px);
-  }
-  .go-row:last-child { margin-bottom: 5%; }
-  .go-row span { color: #3a86ac; font-weight: 600; }
-  .go-row b { color: #12496a; font-weight: 800; white-space: nowrap; }
-
-  /* A compact icon stack keeps the end screen focused on the result. The
-     buttons are intentionally circular cutouts: labels are available to screen
-     readers, while the common next/retry/map symbols need no visual copy. */
-  #end-actions {
-    position: absolute; left: 50%; top: 64%; transform: translateX(-50%);
-    display: flex; flex-direction: row; align-items: center; gap: 14px;
-  }
-  .end-icon-btn {
-    width: clamp(54px, 15vw, 76px); height: clamp(54px, 15vw, 76px);
-    display: grid; place-items: center; border-radius: 50%;
-    color: #fff; pointer-events: auto;
-    border: 2px solid rgba(255,255,255,0.88);
-    box-shadow: inset 0 2px 0 rgba(255,255,255,0.45),
-                inset 0 -4px 0 rgba(20,50,20,0.2),
-                0 4px 0 rgba(18,62,28,0.32), 0 8px 14px rgba(4,35,60,0.26);
-    transition: transform 0.08s ease, filter 0.12s ease;
-  }
-  .end-icon-btn svg { width: 44%; height: 44%; }
-  .end-icon-btn:active { transform: translateY(3px) scale(0.96); }
-  .end-icon-btn--next, .end-icon-btn--retry {
-    background: linear-gradient(180deg, #c4e467 0%, #7ac335 58%, #74b92f 100%);
-  }
-  .end-icon-btn--map {
-    background: linear-gradient(180deg, #f2d64a 0%, #dbb100 35%, #bd7a14 100%);
-    box-shadow: inset 0 2px 0 rgba(255,255,255,0.45),
-                inset 0 -4px 0 rgba(90,50,0,0.18),
-                0 4px 0 rgba(104,68,5,0.32), 0 8px 14px rgba(4,35,60,0.26);
-  }
-  #btn-end-next[hidden] { display: none; }
-
   /* ---------- game-over film ----------
      Fades up, plays, fades out, and only then is the scroll revealed. */
   #screen-clip { display: none; padding: 0; background: #07304f; opacity: 0;
@@ -1066,8 +638,6 @@
       top: 43%;
       width: min(70vw, 88vh, 720px);
     }
-    .ss-gear,
-    .hs-gear { left: clamp(24px, 4vw, 64px); }
     .ss-start {
       top: auto;
       bottom: clamp(72px, 13vh, 132px);
@@ -1104,23 +674,6 @@
     .lb-card { width: min(78vw, 430px); }
     .hp-wrap { width: min(78vw, 430px); }
 
-    #end-icon { width: min(14vw, 150px); }
-    #end-title { left: 50%; right: auto; width: min(80vw, 620px); transform: translateX(-50%); }
-    #end-reason { left: 50%; right: auto; width: min(74vw, 540px); transform: translateX(-50%); }
-    #end-card {
-      left: 50%; right: auto;
-      width: min(48vw, 360px);
-      transform: translateX(-50%);
-    }
-    #end-actions { gap: 18px; }
-    /* Short, wide windows: stack the result from the top so nothing overlaps. */
-    #end-icon { top: 8vh; bottom: auto; width: auto; height: 17vh; }
-    #end-title { top: 26vh; bottom: auto; font-size: clamp(34px, 7.5vh, 68px); }
-    #end-reason { top: 37vh; bottom: auto; }
-    #end-stars { top: 42vh; }
-    #end-card { top: 48vh; bottom: auto; }
-    #end-actions { top: auto; bottom: 7vh; }
-
     /* Desktop receives the dedicated 16:9 cut, so it can fill the frame
        without cropping the focal action from the portrait mobile video. */
     #intro-video { object-fit: cover; }
@@ -1132,8 +685,35 @@
   }
 
 </style>
+<link rel="stylesheet" href="./src/controls.css">
 </head>
 <body>
+<!-- One icon set for every control: rounded 2.6 strokes on a 24 grid. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-gear" viewBox="0 0 24 24"><path d="M10.1 5.2L10.4 2.4L13.6 2.4L13.9 5.2L15.5 5.8L17.6 4.1L19.9 6.4L18.2 8.5L18.8 10.1L21.6 10.4L21.6 13.6L18.8 13.9L18.2 15.5L19.9 17.6L17.6 19.9L15.5 18.2L13.9 18.8L13.6 21.6L10.4 21.6L10.1 18.8L8.5 18.2L6.4 19.9L4.1 17.6L5.8 15.5L5.2 13.9L2.4 13.6L2.4 10.4L5.2 10.1L5.8 8.5L4.1 6.4L6.4 4.1L8.5 5.8z" fill="currentColor" stroke-width="1.6"/><circle class="hole" cx="12" cy="12" r="3.3"/></symbol>
+  <symbol id="ic-help" viewBox="0 0 24 24"><path d="M8.3 8.6A3.9 3.9 0 0 1 16 9.4c0 2.6-3.9 3-3.9 5.4"/><path d="M12.1 19.2v.1" stroke-width="3.6"/></symbol>
+  <symbol id="ic-parts" viewBox="0 0 24 24"><path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.500v12A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.500v-12A1.5 1.5 0 0 0 17.5 5H15"/><rect x="9" y="3" width="6" height="4" rx="1.3"/><path d="m8.7 13.3 2.4 2.4 4.4-4.7"/></symbol>
+  <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 5.200v13.600L19 12z" fill="currentColor"/></symbol>
+  <symbol id="ic-dive" viewBox="0 0 24 24"><path d="M12 3v11M7.3 9.6 12 14.300l4.7-4.7"/><path d="M3 19.300c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"/></symbol>
+  <symbol id="ic-wrench" viewBox="0 0 24 24"><path d="M14.7 6.600a4.6 4.6 0 0 1 5.8-1.200l-3 3 .4 2.1 2.1.4 1.3-1.300a4.6 4.6 0 0 1-6.2 4.600L8.6 20.700a2.2 2.2 0 0 1-3.2-3.200l6.6-6.500a4.6 4.6 0 0 1 2.7-4.400z" transform="translate(-1.2 -.8)"/></symbol>
+  <symbol id="ic-boost" viewBox="0 0 24 24"><path d="m5.5 12.2 6.5-6.4 6.5 6.400M5.5 18.600l6.5-6.4 6.5 6.4"/></symbol>
+  <symbol id="ic-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.200L12 18.700V5.300L7.2 9.500z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.300a8 8 0 0 1 0 11.4"/></symbol>
+  <symbol id="ic-music" viewBox="0 0 24 24"><path d="M9 17.500V6l10-2.200v11.5"/><circle cx="6.6" cy="17.5" r="2.4" fill="currentColor"/><circle cx="16.6" cy="15.3" r="2.4" fill="currentColor"/></symbol>
+  <symbol id="ic-buzz" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 8.500v7M19.5 8.500v7"/></symbol>
+  <symbol id="ic-home" viewBox="0 0 24 24"><path d="M12 21V10"/><circle cx="12" cy="6.3" r="2.8"/><path d="M4 13.500c.5 4.5 3.6 7.3 8 7.5 4.4-.2 7.5-3 8-7.500M8 12.500h8"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="M6.2 6.200l11.6 11.600M17.8 6.2 6.2 17.8"/></symbol>
+  <symbol id="ic-back" viewBox="0 0 24 24"><path d="M19 12H5.500M11.5 5.5 5 12l6.5 6.5"/></symbol>
+  <symbol id="ic-next" viewBox="0 0 24 24"><path d="M5 12h13.500M12.5 5.5 19 12l-6.5 6.5"/></symbol>
+  <symbol id="ic-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.400V9h-5.6"/></symbol>
+  <symbol id="ic-map" viewBox="0 0 24 24"><path d="m3.5 6.5 5.7-2.7 5.7 2.7 5.6-2.700v13.700l-5.6 2.7-5.7-2.7-5.7 2.700z"/><path d="M9.2 3.800v13.700M14.9 6.500v13.7"/></symbol>
+  <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="currentColor"/><path d="M8.2 10.500V8a3.8 3.8 0 0 1 7.6 0v2.5"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="m4.8 12.6 4.7 4.7 9.7-10"/></symbol>
+  <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2.4 12S6 5.7 12 5.7 21.6 12 21.6 12 18 18.3 12 18.3 2.4 12 2.4 12z"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/></symbol>
+  <symbol id="ic-centre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2.500v5M12 16.500v5M2.5 12h5M16.5 12h5"/></symbol>
+  <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 7v5.300l3.3 2"/></symbol>
+  <symbol id="ic-depth" viewBox="0 0 24 24"><path d="M4 4h16M12 8v12M7 15.200l5 5 5-5"/></symbol>
+  <symbol id="ic-foe" viewBox="0 0 24 24"><path d="M3 18.500C8.5 17 10.5 9 18.5 4.500c-1.8 6 .3 10.5 2.5 14-6-1.7-12-1.7-18 0z" fill="currentColor"/></symbol>
+</svg>
 <canvas id="game"></canvas>
 
 <!-- ============ LANDING / LOADING ============ -->
@@ -1156,11 +736,9 @@
     <img id="ss-bg" data-asset="go bg" data-scale="2" alt="">
     <img id="ss-boat" data-asset="boat" alt="">
   </div>
-  <button class="ss-gear" id="btn-menu-settings" aria-label="Settings">
-    <img data-asset="setting light mode icon" data-scale="4" alt="">
-  </button>
-  <button class="ss-start btn btn--green" id="btn-play">Start</button>
-  <button class="ss-levels btn btn--gold" id="btn-levels" hidden>Levels</button>
+  <button class="ib at-tl" id="btn-menu-settings" aria-label="Settings"><svg class="ic" aria-hidden="true"><use href="#ic-gear"/></svg></button>
+  <button class="ss-start btn btn--green" id="btn-play"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg><span>Start<small id="menu-next"></small></span></button>
+  <button class="ss-levels btn btn--gold" id="btn-levels" hidden><svg class="ic" aria-hidden="true"><use href="#ic-map"/></svg><span>All dives</span></button>
 </section>
 
 <!-- ============ LEVEL SELECT ============ -->
@@ -1169,8 +747,8 @@
   <div class="scrim"></div>
   <div id="lv-scroll">
     <div id="levels-head">
-      <button id="btn-levels-back" aria-label="Back">&#8592;</button>
-      <h2>Select Dive</h2>
+      <button class="ib " id="btn-levels-back" aria-label="Back"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg></button>
+      <h2>Choose a dive</h2>
     </div>
     <div id="levels-list"></div>
   </div>
@@ -1179,60 +757,35 @@
 <!-- ============ INTRO VIDEO ============ -->
 <section class="screen" id="screen-intro">
   <video id="intro-video" playsinline webkit-playsinline preload="none"></video>
-  <button class="btn btn--green" id="btn-intro-skip">Continue</button>
+  <button class="btn btn--green" id="btn-intro-skip"><span>Skip</span><svg class="ic" aria-hidden="true"><use href="#ic-next"/></svg></button>
 </section>
 
 <!-- ============ ALERT / BRIEFING ============ -->
 <section class="screen" id="screen-alert">
   <img class="hs-bg" data-asset="homescreen bg" data-scale="2" alt="" aria-hidden="true">
-  <button class="hs-gear" id="btn-alert-settings" aria-label="Settings">
-    <img data-asset="setting light mode icon" data-scale="4" alt="">
-  </button>
-  <button class="hs-icon hs-help" id="al-help" aria-label="How to play">
-    <img data-asset="question_mark" data-scale="4" alt="">
-  </button>
-  <button class="hs-icon hs-list" id="al-list" aria-label="Checklist">
-    <img data-asset="checklist_icon" data-scale="4" alt="">
-  </button>
+  <button class="ib at-tl" id="btn-alert-settings" aria-label="Settings"><svg class="ic" aria-hidden="true"><use href="#ic-gear"/></svg></button>
+  <button class="ib at-tr" id="al-help" aria-label="How to play"><svg class="ic" aria-hidden="true"><use href="#ic-help"/></svg></button>
   <div class="al-popup">
     <div class="al-card">
-      <div class="al-head">ALERT!!</div>
-      <div class="al-body">The storm returns in 8 minutes.<br>
-        Find the missing parts. Repair your boat. Escape.</div>
+      <div class="al-head">Storm warning</div>
+      <div class="al-body" id="al-body"></div>
     </div>
-    <button class="al-ok btn btn--gold" id="btn-alert-ok">Okay</button>
+    <button class="al-ok btn btn--green" id="btn-alert-ok">Got it</button>
   </div>
 </section>
 
 <!-- ============ HOME / BOAT ============ -->
 <section class="screen" id="screen-boat">
   <img class="hs-bg" data-asset="homescreen bg" data-scale="2" alt="" aria-hidden="true">
-  <button class="hs-gear" id="btn-boat-settings" aria-label="Settings">
-    <img data-asset="setting light mode icon" data-scale="4" alt="">
-  </button>
-  <button class="hs-icon hs-help" id="btn-boat-help" aria-label="How to play">
-    <img data-asset="question_mark" data-scale="4" alt="">
-  </button>
-  <!-- Behind the checklist button in paint order, so it reads as unrolling out
-       from underneath it. Slot positions are the circle centres measured off
-       the pill artwork. -->
-  <div id="checklist-pill" class="cl-pill" data-on="false">
-    <img class="cl-pill-bg" data-asset="checklist bg" data-scale="4" alt="">
-    <span class="cl-slot" data-part="hull"      style="--y:19.38%;--i:0"><img data-asset="object 1" data-scale="4" alt="Outboard motor"></span>
-    <span class="cl-slot" data-part="propeller" style="--y:32.89%;--i:1"><img data-asset="object 2" data-scale="4" alt="Propeller"></span>
-    <span class="cl-slot" data-part="fuel"      style="--y:46.41%;--i:2"><img data-asset="object3"  data-scale="4" alt="Fuel line"></span>
-    <span class="cl-slot" data-part="rudder"    style="--y:59.92%;--i:3"><img data-asset="object 4" data-scale="4" alt="Rudder"></span>
-    <span class="cl-slot" data-part=""          style="--y:73.43%;--i:4"><img data-asset="object 5" data-scale="4" alt="Air tank"></span>
-    <span class="cl-slot" data-part="radio"     style="--y:86.95%;--i:5"><img data-asset="object 6" data-scale="4" alt="Radio"></span>
-  </div>
-  <button class="hs-icon hs-list" id="btn-boat-list" aria-label="Checklist">
-    <img data-asset="checklist_icon" data-scale="4" alt="">
-  </button>
+  <button class="ib at-tl" id="btn-boat-settings" aria-label="Settings"><svg class="ic" aria-hidden="true"><use href="#ic-gear"/></svg></button>
+  <button class="ib at-tr" id="btn-boat-help" aria-label="How to play"><svg class="ic" aria-hidden="true"><use href="#ic-help"/></svg></button>
+  <button class="ib at-tr at-second" id="btn-boat-list" data-parts aria-label="Boat parts" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#ic-parts"/></svg></button>
+  <div class="parts" id="boat-parts" data-on="false"></div>
 
   <!-- Pre-dive only: nothing has been recovered yet, so there is nothing to
        fit. Repair lives on the deck screen you surface onto. -->
   <div class="hs-actions">
-    <button class="hs-btn btn btn--green" id="btn-dive">Dive</button>
+    <button class="hs-btn btn btn--green" id="btn-dive"><svg class="ic" aria-hidden="true"><use href="#ic-dive"/></svg><span>Dive</span></button>
   </div>
 </section>
 
@@ -1241,24 +794,18 @@
   <div id="boat-look"></div>
   <div class="stage-frame"></div>
   <div id="boat-status"></div>
-  <button id="btn-scout">Scout</button>
+  <button class="pill-btn" id="btn-scout" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#ic-eye"/></svg><span>Look around</span></button>
   <div class="stick-base small" id="pan-stick">
-    <svg class="glyph" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-      <path d="M12 3v18M3 12h18M12 3l-2.4 2.6M12 3l2.4 2.6M12 21l-2.4-2.6M12 21l2.4-2.6M3 12l2.6-2.4M3 12l2.6 2.4M21 12l-2.6-2.4M21 12l-2.6 2.4"/>
-    </svg>
+    <svg class="glyph" viewBox="0 0 100 100" aria-hidden="true"><path d="m44 13 6-6 6 6M44 87l6 6 6-6M13 44l-6 6 6 6M87 44l6 6-6 6"/></svg>
+    <i class="aim"></i>
     <div class="stick-knob"></div>
   </div>
-  <button id="btn-recentre" aria-label="Recentre on the boat">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-      <circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5"/>
-      <path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>
-    </svg>
-  </button>
-  <div id="scout-hint" data-on="false">Drag to look &middot; stick to scout ahead</div>
+  <button class="ib " id="btn-recentre" aria-label="Back to the boat"><svg class="ic" aria-hidden="true"><use href="#ic-centre"/></svg></button>
+  <div id="scout-hint" data-on="false">Drag to look. Use the stick to move.</div>
 
   <div class="boat-actions">
-    <button class="big-btn primary" id="btn-deck-dive">Dive</button>
-    <button class="big-btn" id="btn-deck-repair"><div class="fill"></div><span>Repair</span></button>
+    <button class="btn btn--green" id="btn-deck-dive"><svg class="ic" aria-hidden="true"><use href="#ic-dive"/></svg><span>Dive</span></button>
+    <button class="btn btn--gold hold" id="btn-deck-repair"><i class="fill"></i><svg class="ic" aria-hidden="true"><use href="#ic-wrench"/></svg><span>Repair</span></button>
   </div>
 </section>
 
@@ -1266,9 +813,8 @@
 <section class="screen" id="screen-dive">
   <div id="dive-hint" data-on="false"></div>
   <div class="stick-base" id="move-stick">
-    <svg class="glyph" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-      <path d="M12 4v16M4 12h16M12 4l-2.6 2.8M12 4l2.6 2.8M12 20l-2.6-2.8M12 20l2.6-2.8M4 12l2.8-2.6M4 12l2.8 2.6M20 12l-2.8-2.6M20 12l-2.8 2.6"/>
-    </svg>
+    <svg class="glyph" viewBox="0 0 100 100" aria-hidden="true"><path d="m44 13 6-6 6 6M44 87l6 6 6-6M13 44l-6 6 6 6M87 44l6 6-6 6"/></svg>
+    <i class="aim"></i>
     <div class="stick-knob"></div>
   </div>
   <div class="stick-base" id="look-stick">
@@ -1278,40 +824,26 @@
     </svg>
     <div class="stick-knob"></div>
   </div>
-  <button id="btn-boost" data-state="ready">Boost</button>
+  <button id="btn-boost" data-state="ready" aria-label="Boost"><svg class="ic" aria-hidden="true"><use href="#ic-boost"/></svg><span>Boost</span></button>
   <div id="danger-vignette" data-on="false"></div>
 </section>
 
 <!-- ============ UNDERWATER HUD ============ -->
 <div class="screen" id="hud" data-on="false" style="pointer-events:none">
-  <button class="uw-gear" id="btn-settings" aria-label="Settings">
-    <img data-asset="underwater setting button" data-scale="4" alt="">
-  </button>
+  <button class="ib at-tl" id="btn-settings" aria-label="Pause and settings"><svg class="ic" aria-hidden="true"><use href="#ic-gear"/></svg></button>
 
-  <div class="uw-prog">
-    <span id="ship-fill"></span>
-    <span class="uw-prog-label">Boat repair</span>
+  <div class="goal" id="goal">
+    <span class="goal-text"><b id="goal-name">Boat parts</b><b id="goal-count">0/4</b></span>
+    <span class="goal-pips" id="goal-pips"></span>
   </div>
 
   <div class="uw-timer" id="hud-timer" data-late="false"><span id="timer-value">8:00</span></div>
 
-  <div id="uw-list-wrap">
-    <div id="uw-pill" data-on="false">
-      <span class="uw-slot" data-part="hull"      style="--i:0"><img data-asset="object 1" data-scale="4" alt="Outboard motor"></span>
-      <span class="uw-slot" data-part="propeller" style="--i:1"><img data-asset="object 2" data-scale="4" alt="Propeller"></span>
-      <span class="uw-slot" data-part="fuel"      style="--i:2"><img data-asset="object3"  data-scale="4" alt="Fuel line"></span>
-      <span class="uw-slot" data-part="rudder"    style="--i:3"><img data-asset="object 4" data-scale="4" alt="Rudder"></span>
-      <span class="uw-slot" data-part=""          style="--i:4"><img data-asset="object 5" data-scale="4" alt="Air tank"></span>
-      <span class="uw-slot" data-part="radio"     style="--i:5"><img data-asset="object 6" data-scale="4" alt="Radio"></span>
-    </div>
-    <button class="uw-listbtn" id="btn-checklist" aria-label="Checklist">
-      <img data-asset="underwater checklist" data-scale="4" alt="">
-    </button>
-  </div>
+  <button class="ib at-tr at-second" id="btn-checklist" data-parts aria-label="Boat parts" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#ic-parts"/></svg><b class="badge" id="parts-badge" hidden></b></button>
+  <div class="parts" id="uw-parts" data-on="false"></div>
 
   <div id="o2-badge" data-on="false">
-    <img data-asset="derived:o2-track.webp" alt="Oxygen">
-    <span class="o2-fill" data-asset="derived:o2-fill.webp"></span>
+    <b>O<sub>2</sub></b>
   </div>
 
   <!-- The design has no sonar plot. The canvas stays so the sim keeps tracking
@@ -1319,29 +851,6 @@
   <canvas id="minimap" width="216" height="200" hidden></canvas>
 
   <div id="toast" data-on="false"></div>
-</div>
-
-<!-- ============ UNDERWATER SETTINGS ============ -->
-<div id="modal-uw-settings">
-  <div class="scrim"></div>
-  <div class="uwp-panel">
-    <img class="uwp-bg" data-asset="derived:uw-panel.webp" alt="" aria-hidden="true">
-    <div class="uwp-title">Settings</div>
-    <img class="uwp-icon uwp-r1" data-asset="UNDERWATER SPEAKER ICON" data-scale="4" alt="" aria-hidden="true">
-    <img class="uwp-icon uwp-r2" data-asset="UNDERWATER MUSIC ICON" data-scale="4" alt="" aria-hidden="true">
-    <button class="uwp-toggle uwp-r1" id="tg-uw-sfx" data-on="true" aria-label="Sound">
-      <img class="tr" data-asset="derived:uw-toggle-track.webp" alt="">
-      <img class="kn" data-asset="derived:uw-toggle-knob.webp" alt="">
-    </button>
-    <button class="uwp-toggle uwp-r2" id="tg-uw-music" data-on="true" aria-label="Music">
-      <img class="tr" data-asset="derived:uw-toggle-track.webp" alt="">
-      <img class="kn" data-asset="derived:uw-toggle-knob.webp" alt="">
-    </button>
-    <button class="uwp-btn" id="uw-home" aria-label="Surface and abandon the dive">
-      <img data-asset="UW HOME ICON" data-scale="4" alt=""></button>
-    <button class="uwp-btn" id="uw-play" aria-label="Resume">
-      <img data-asset="UW PLAY ICON" data-scale="4" alt=""></button>
-  </div>
 </div>
 
 <!-- ============ LEVEL BRIEFING ============ -->
@@ -1355,11 +864,11 @@
     </div>
     <p class="lb-brief" id="lb-brief"></p>
     <div class="lb-trains" id="lb-trains">
-      <span class="lab">Trains</span><span class="skill" id="lb-skill"></span>
+      <span class="lab">You'll practise</span><span class="skill" id="lb-skill"></span>
       <p id="lb-tbrief"></p>
     </div>
     <div class="stats" id="lb-stats"></div>
-    <div id="lb-countdown">The game is starting in <span id="lb-count">5</span></div>
+    <button class="btn btn--green count" id="lb-go"><i class="fill"></i><span>Go now</span></button>
   </div>
 </div>
 
@@ -1391,25 +900,17 @@
 </div>
 
 <!-- ============ SETTINGS ============ -->
-<div id="modal-settings">
+<!-- One sheet for the whole game. During a dive it also pauses the storm and
+     offers the way out. -->
+<div id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
   <div class="scrim"></div>
-  <div class="sp-panel">
-    <img class="sp-bg" data-asset="background of setting popup" data-scale="4" alt="" aria-hidden="true">
-    <div class="sp-title">Settings</div>
-
-    <img class="sp-icon sp-r1" data-asset="speaker button" data-scale="4" alt="" aria-hidden="true">
-    <button class="sp-toggle sp-r1" id="tg-sfx" data-on="true" aria-label="Sound">
-      <img class="sp-track" data-asset="derived:toggle-track.webp" alt="">
-      <img class="sp-knob" data-asset="derived:toggle-knob.webp" alt="">
-    </button>
-
-    <img class="sp-icon sp-r2" data-asset="music button" data-scale="4" alt="" aria-hidden="true">
-    <button class="sp-toggle sp-r2" id="tg-music" data-on="true" aria-label="Music">
-      <img class="sp-track" data-asset="derived:toggle-track.webp" alt="">
-      <img class="sp-knob" data-asset="derived:toggle-knob.webp" alt="">
-    </button>
-
-    <button class="sp-play btn btn--green btn--oval" id="btn-resume">Play</button>
+  <div class="sheet">
+    <h2 id="sheet-title">Settings</h2>
+    <button class="row" id="tg-sfx" role="switch" aria-checked="true"><svg class="ic" aria-hidden="true"><use href="#ic-sound"/></svg><span>Sounds</span><i class="switch"></i></button>
+    <button class="row" id="tg-music" role="switch" aria-checked="true"><svg class="ic" aria-hidden="true"><use href="#ic-music"/></svg><span>Music</span><i class="switch"></i></button>
+    <button class="row" id="tg-buzz" role="switch" aria-checked="true"><svg class="ic" aria-hidden="true"><use href="#ic-buzz"/></svg><span>Vibration</span><i class="switch"></i></button>
+    <button class="btn btn--green" id="btn-resume"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg><span>Done</span></button>
+    <button class="sheet-leave" id="btn-leave" hidden>Leave this dive</button>
   </div>
 </div>
 
@@ -1420,35 +921,22 @@
 
 <!-- ============ END ============ -->
 <section class="screen" id="screen-end" data-outcome="loss">
-  <img id="go-bg" data-asset="derived:game-over-scroll.webp" alt="" aria-hidden="true">
-  <img id="end-icon" alt="">
-  <div id="end-title">GAME OVER</div>
-  <div id="end-reason"></div>
-  <div id="end-stars" hidden></div>
-  <div id="end-card">
-    <div class="go-row"><span>Depth Reached</span><b id="end-depth">0 m</b></div>
-    <div class="go-row"><span>Parts Collected</span><b id="end-parts">0/0</b></div>
-    <div class="go-row"><span>Time Survived</span><b id="end-time">00:00</b></div>
-  </div>
-  <div id="end-actions">
-    <button class="end-icon-btn end-icon-btn--next" id="btn-end-next" aria-label="Next dive" hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M5 12h13"/><path d="m13 6 6 6-6 6"/>
-      </svg>
-    </button>
-    <button class="end-icon-btn end-icon-btn--retry" id="btn-again" aria-label="Retry dive">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.4V9h-5.6"/>
-      </svg>
-    </button>
-    <button class="end-icon-btn end-icon-btn--map" id="btn-end-levels" aria-label="Select dive">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>
-      </svg>
-    </button>
+  <img id="go-bg" data-asset="go bg" data-scale="2" alt="" aria-hidden="true">
+  <div class="result">
+    <img id="end-icon" alt="">
+    <div id="end-stars" hidden></div>
+    <h2 id="end-title">Game over</h2>
+    <p id="end-reason"></p>
+    <dl id="end-card">
+      <div><dt>Deepest</dt><dd id="end-depth">0 m</dd></div>
+      <div><dt id="end-goal">Parts</dt><dd id="end-parts">0/0</dd></div>
+      <div><dt>Time</dt><dd id="end-time">00:00</dd></div>
+    </dl>
+    <div id="end-actions">
+      <button class="end-btn end-btn--retry" id="btn-again"><i><svg class="ic" aria-hidden="true"><use href="#ic-retry"/></svg></i><span>Try again</span></button>
+      <button class="end-btn end-btn--next" id="btn-end-next" hidden><i><svg class="ic" aria-hidden="true"><use href="#ic-next"/></svg></i><span>Next dive</span></button>
+      <button class="end-btn end-btn--map" id="btn-end-levels"><i><svg class="ic" aria-hidden="true"><use href="#ic-map"/></svg></i><span>All dives</span></button>
+    </div>
   </div>
 </section>
 

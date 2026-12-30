@@ -35,6 +35,10 @@ export class Audio {
     osc.stop(t + dur + 0.02);
   }
 
+  // Every button: a short wooden knock, lower for the big ones.
+  press(big)  { this._blip({ freq: big ? 330 : 460, slide: big ? -110 : -150, dur: 0.07, type: 'triangle', gain: 0.11 }); }
+  ready()     { this._blip({ freq: 700, slide: 260, dur: 0.09, type: 'sine', gain: 0.07 }); }
+  star(n)     { this._blip({ freq: 520 + n * 150, slide: 180, dur: 0.18, type: 'triangle', gain: 0.13 }); }
   pickup()    { this._blip({ freq: 620, slide: 480, dur: 0.16, type: 'triangle' }); }
   partFound() { this._blip({ freq: 440, slide: 440, dur: 0.26, type: 'square', gain: 0.1 }); }
   drillTick() { this._blip({ freq: 120, dur: 0.05, type: 'sawtooth', gain: 0.05 }); }

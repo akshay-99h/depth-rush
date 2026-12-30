@@ -7,6 +7,7 @@ import { Stick, DragLook, bindHold, bindKeyboard } from './joystick.js';
 import { Audio } from './audio.js';
 import { Game } from './game.js';
 import { Hud } from './hud.js';
+import { initFeel, refuse, buzz, setBuzz, canBuzz } from './feel.js';
 import { Minimap } from './minimap.js';
 import { Tilt } from './tilt.js';
 import { CONFIG } from './config.js';
@@ -67,6 +68,8 @@ function showScreen(next) {
   screen = next;
   for (const id of SCREENS) $(`screen-${id}`).dataset.on = String(id === next);
   $('hud').dataset.on = String(next === 'dive' || next === 'deck');
+  // A button left focused would be pressed again by the space bar, which boosts.
+  document.activeElement?.blur?.();
   if (next !== 'dive') { moveStick.reset(); lookStick.reset(); }
   if (next !== 'deck') { panStick.reset(); boatLook.reset(); }
 }
@@ -94,6 +97,8 @@ startLanding().then(() => {
 function showMenu() {
   progress = loadProgress();
   $('btn-levels').hidden = false;
+  const up = getLevel(firstUnplayed(progress));
+  $('menu-next').textContent = up.name;
   showScreen('menu');
 }
 
@@ -107,6 +112,7 @@ $('btn-levels-back').addEventListener('click', showMenu);
 
 const JOB_LABEL = { salvage: 'Salvage', beacon: 'Survey', haul: 'Cargo' };
 const FOE_PLURAL = { shark: 'sharks', squid: 'squid', jelly: 'jellies' };
+const ic = (name) => `<svg class="ic" aria-hidden="true"><use href="#ic-${name}"/></svg>`;
 const mmssOf = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
 // The stat chips a dive is described by, shared by the picker and the briefing.
@@ -114,7 +120,7 @@ const mmssOf = (secs) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(
 function starRow(earned) {
   let out = '';
   for (let i = 0; i < MAX_STARS; i++) {
-    out += `<svg class="star" data-on="${i < earned}" viewBox="0 0 24 24" aria-hidden="true">
+    out += `<svg class="star" data-on="${i < earned}" style="--n:${i}" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></svg>`;
   }
   return `<span class="stars" role="img" aria-label="${earned} of ${MAX_STARS} stars">${out}</span>`;
@@ -122,20 +128,17 @@ function starRow(earned) {
 
 function levelChips(l) {
   const foes = l.enemies
-    .map((e) => `<span class="foe"><b>${e.count}</b> ${e.count > 1 ? FOE_PLURAL[e.type] : e.type}</span>`)
+    .map((e) => `<span class="foe">${ic('foe')}${e.count} ${e.count > 1 ? FOE_PLURAL[e.type] : e.type}</span>`)
     .join('');
-  return `<span><b>${l.world.halfWidth * 2}m</b> across</span>
-          <span><b>${Math.abs(l.world.seabedY)}m</b> deep</span>
-          <span><b>${l.goal}</b> targets</span>
-          <span><b>${mmssOf(l.storm)}</b> storm</span>${foes}`;
+  return `<span class="stat" title="Time before the storm">${ic('clock')}${mmssOf(l.storm)}</span>
+          <span class="stat" title="Depth">${ic('depth')}${Math.abs(l.world.seabedY)} m</span>${foes}`;
 }
 
 /* ------------------------------------------------------- level briefing */
 
 // Shown when the player commits to the dive: what this dive is, what it asks
-// for, and the skill it sets out to teach — then it counts itself in. The storm
-// clock is held while it is up; five seconds of weather for an unskippable
-// briefing would not be fair.
+// for, and the skill it sets out to teach. It counts itself in unless the player
+// presses first. The storm clock is held while it is up.
 const BRIEF_SECONDS = 5;
 
 function showBrief(level) {
@@ -153,24 +156,28 @@ function showBrief(level) {
     $('lb-stats').innerHTML = levelChips(level);
 
     const modal = $('modal-brief');
-    const count = $('lb-count');
+    const go = $('lb-go');
     const wasPaused = game.paused;
     modal.dataset.on = 'true';
     game.paused = true;
 
-    let left = BRIEF_SECONDS;
-    count.textContent = left;
-    const id = setInterval(() => {
-      left -= 1;
-      if (left < 1) {
-        clearInterval(id);
-        modal.dataset.on = 'false';
-        game.paused = wasPaused;
-        resolve();
-        return;
-      }
-      count.textContent = left;
-    }, 1000);
+    // The button fills as the count runs out. Pressing it goes straight in.
+    const started = performance.now();
+    let raf = 0;
+    const finish = () => {
+      cancelAnimationFrame(raf);
+      go.removeEventListener('click', finish);
+      modal.dataset.on = 'false';
+      game.paused = wasPaused;
+      resolve();
+    };
+    const tick = (now) => {
+      const f = (now - started) / (BRIEF_SECONDS * 1000);
+      go.style.setProperty('--fill', Math.max(0, Math.min(1, f)));
+      if (f >= 1) finish(); else raf = requestAnimationFrame(tick);
+    };
+    go.addEventListener('click', finish);
+    raf = requestAnimationFrame(tick);
   });
 }
 
@@ -185,23 +192,25 @@ function showLevels() {
       const cleared = isCleared(l.id, progress);
       const best = progress.best[l.id] ?? 0;
       const stars = progress.stars?.[l.id] ?? 0;
-      const node = cleared ? '&#10003;' : unlocked ? LEVELS.indexOf(l) + 1 : '&#128274;';
-      return `<button class="lvl" data-id="${l.id}" data-locked="${!unlocked}"
-                data-cleared="${cleared}" data-job="${l.objective}" ${unlocked ? '' : 'disabled'}>
-        <span class="node">${node}</span>
+      const n = LEVELS.indexOf(l);
+      if (!unlocked) {
+        return `<button class="lvl" data-id="${l.id}" data-locked="true" aria-disabled="true">
+          <span class="node">${ic('lock')}</span>
+          <span><span class="name">${l.name}</span>
+          <span class="brief">Finish ${LEVELS[n - 1]?.name ?? 'the dive before'} to open this.</span></span>
+        </button>`;
+      }
+      return `<button class="lvl" data-id="${l.id}" data-cleared="${cleared}" data-job="${l.objective}">
+        <span class="node">${cleared ? ic('check') : n + 1}</span>
         <span>
           <span class="head">
             <span class="name">${l.name}</span>
-            <span class="job" data-job="${l.objective}">${JOB_LABEL[l.objective]}</span>
-            ${best ? `<span class="score"><i>Best</i>${best.toLocaleString()}</span>` : ''}
           </span>
-          <span class="rating">${starRow(stars)}</span>
+          <span class="rating"><span class="job" data-job="${l.objective}">${JOB_LABEL[l.objective]}</span>${starRow(stars)}${best ? `<span class="score">Best ${best.toLocaleString()}</span>` : ''}</span>
           <span class="brief">${l.brief}</span>
-          ${l.training ? `<span class="trains">
-            <span class="lab">Trains</span><span class="skill">${l.training.skill}</span>
-          </span>` : ''}
           <span class="stats">${levelChips(l)}</span>
         </span>
+        <span class="go">${ic('play')}</span>
       </button>`;
     }).join('');
     return `<div class="biome">
@@ -211,12 +220,14 @@ function showLevels() {
 
   for (const el of list.querySelectorAll('.lvl')) {
     el.addEventListener('click', () => {
-      if (el.dataset.locked === 'true') return;
+      if (el.dataset.locked === 'true') { refuse(el); return; }
       audio.unlock();
       startLevel(getLevel(el.dataset.id));
     });
   }
   showScreen('levels');
+  // Open on the dive that is waiting, not on the ones already done.
+  list.querySelector(`[data-id="${firstUnplayed(progress)}"]`)?.scrollIntoView({ block: 'center' });
 }
 
 // Applying a level rewrites the shared CONFIG, so the minimap grid and the
@@ -295,6 +306,12 @@ function playIntro() {
 
 function showAlert() {
   return new Promise((resolve) => {
+    const minutes = Math.round(currentLevel.storm / 60);
+    $('al-body').textContent = `The storm hits in ${minutes} minutes. ${{
+      salvage: 'Find the missing parts, repair your boat and get out.',
+      beacon: 'Plant every beacon and get out.',
+      haul: 'Bring up every crate and get out.',
+    }[currentLevel.objective]}`;
     showScreen('alert');
     const ok = $('btn-alert-ok');
     const go = () => { ok.removeEventListener('click', go); audio.unlock(); resolve(); };
@@ -319,25 +336,20 @@ function closeHelp() {
 }
 $('btn-boat-help').addEventListener('click', openHelp);
 
-/* ------------------------------------------------------- checklist pill */
+/* ----------------------------------------------------------- parts list */
 
-// Both pills — the beige one on the home screen and the blue one underwater —
-// open and close the same way.
-function bindPill(buttonId, pillId) {
-  const el = $(pillId);
-  let timer = null;
-  $(buttonId).addEventListener('click', () => {
-    clearTimeout(timer);
-    if (el.dataset.on === 'true') {
-      el.dataset.on = 'closing';
-      timer = setTimeout(() => { el.dataset.on = 'false'; }, 190);
-    } else {
-      el.dataset.on = 'true';
-    }
+// The harbour and the dive each have a button that opens the same list.
+function bindParts(buttonId, listId) {
+  const button = $(buttonId), list = $(listId);
+  button.addEventListener('click', () => {
+    const on = list.dataset.on !== 'true';
+    list.dataset.on = String(on);
+    button.setAttribute('aria-expanded', String(on));
   });
+  list.addEventListener('click', () => button.click());
 }
-bindPill('btn-boat-list', 'checklist-pill');
-bindPill('btn-checklist', 'uw-pill');
+bindParts('btn-boat-list', 'boat-parts');
+bindParts('btn-checklist', 'uw-parts');
 $('al-help').addEventListener('click', openHelp);
 $('btn-help-close').addEventListener('click', closeHelp);
 // Tapping the scene around the scroll closes it too.
@@ -371,6 +383,8 @@ $('btn-scout').addEventListener('click', () => {
   const el = $('screen-deck');
   const on = el.dataset.scout !== 'on';
   el.dataset.scout = on ? 'on' : 'off';
+  $('btn-scout').setAttribute('aria-pressed', String(on));
+  $('btn-scout').querySelector('span').textContent = on ? 'Stop looking' : 'Look around';
   if (on) flashScoutHint();
   else { panStick.reset(); game.recentre(); }
 });
@@ -378,7 +392,20 @@ $('btn-scout').addEventListener('click', () => {
 // Repair is a hold, not a tap: the seconds it costs have to be felt while the
 // storm clock is visibly running.
 const repairBtn = $('btn-deck-repair');
-const repairOn = (e) => { e.preventDefault(); audio.unlock(); game.setRepairing(true); };
+const repairOn = (e) => {
+  e.preventDefault();
+  audio.unlock();
+  if (!game.boatAction.enabled) {
+    refuse(repairBtn);
+    hud.toastMessage({
+      salvage: 'Nothing to fit yet. Dive and find a part.',
+      beacon: 'You already have all the beacons you can carry.',
+      haul: 'No crate on deck yet. Dive and bring one up.',
+    }[game.objective]);
+    return;
+  }
+  game.setRepairing(true);
+};
 const repairOff = (e) => { e.preventDefault(); game.setRepairing(false); };
 repairBtn.addEventListener('pointerdown', repairOn);
 repairBtn.addEventListener('pointerup', repairOff);
@@ -387,67 +414,69 @@ repairBtn.addEventListener('pointerleave', repairOff);
 
 /* -------------------------------------------------------------- settings */
 
+// One sheet everywhere. During a run it pauses the storm and offers a way out.
+const PREFS = 'depth-rush:settings';
+const prefs = { sfx: true, music: true, buzz: true };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS))); } catch { /* first visit, or storage is off */ }
+
 const modal = $('modal-settings');
+const leave = $('btn-leave');
+const inRun = () => screen === 'deck' || screen === 'dive';
+let sheetOpener = null;
 function openSettings() {
+  sheetOpener = document.activeElement;
+  leave.hidden = !inRun();
+  leave.dataset.sure = 'false';
+  leave.textContent = 'Leave this dive';
+  $('sheet-title').textContent = inRun() ? 'Paused' : 'Settings';
+  $('btn-resume').querySelector('span').textContent = inRun() ? 'Keep going' : 'Done';
   modal.dataset.on = 'true';
   game.paused = true;
+  $('btn-resume').focus({ focusVisible: false });
 }
 function closeSettings() {
   modal.dataset.on = 'false';
   game.paused = false;
+  sheetOpener?.blur?.();
 }
-$('btn-boat-settings').addEventListener('click', openSettings);
-$('btn-menu-settings').addEventListener('click', openSettings);
-$('btn-alert-settings').addEventListener('click', openSettings);
-// PLAY just dismisses the sheet. The design has no Quit here, and none is
-// needed on the surface — the blue underwater panel is the one that carries a
-// Home button, for abandoning a dive.
+for (const id of ['btn-boat-settings', 'btn-menu-settings', 'btn-alert-settings', 'btn-settings']) {
+  $(id).addEventListener('click', openSettings);
+}
 $('btn-resume').addEventListener('click', closeSettings);
 modal.querySelector('.scrim').addEventListener('click', closeSettings);
 
-// Knob right is on, which is the near-universal reading. The delivered artwork
-// draws the knob on the left; that is one state of a two-state control, not a
-// statement about which way round it goes.
-const bindToggle = (id, apply) => {
+const bindSwitch = (id, key, apply) => {
   const el = $(id);
+  const paint = () => { el.setAttribute('aria-checked', String(prefs[key])); apply(prefs[key]); };
   el.addEventListener('click', () => {
-    const on = el.dataset.on !== 'true';
-    el.dataset.on = String(on);
-    apply(on);
+    prefs[key] = !prefs[key];
+    paint();
+    try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* storage is off */ }
   });
+  paint();
 };
-bindToggle('tg-music', (on) => audio.setMusic(on));
-bindToggle('tg-sfx', (on) => audio.setSfx(on));
+bindSwitch('tg-music', 'music', (on) => audio.setMusic(on));
+bindSwitch('tg-sfx', 'sfx', (on) => audio.setSfx(on));
+bindSwitch('tg-buzz', 'buzz', (on) => setBuzz(on));
+$('tg-buzz').hidden = !canBuzz;
+initFeel(audio);
 
-/* -------------------------------------------------- underwater settings */
-
-// The blue panel is the in-dive one. Its toggles drive the same two switches as
-// the surface panel, so opening either reflects the current state.
-const uwModal = $('modal-uw-settings');
-function openUwSettings() {
-  $('tg-uw-sfx').dataset.on = String(audio.sfxOn);
-  $('tg-uw-music').dataset.on = String(audio.musicOn);
-  uwModal.dataset.on = 'true';
-  game.paused = true;
-}
-function closeUwSettings() {
-  uwModal.dataset.on = 'false';
-  game.paused = false;
-  // Keep the surface panel in step, since both show the same two switches.
-  $('tg-sfx').dataset.on = String(audio.sfxOn);
-  $('tg-music').dataset.on = String(audio.musicOn);
-}
-$('btn-settings').addEventListener('click', openUwSettings);
-$('uw-play').addEventListener('click', closeUwSettings);
-uwModal.querySelector('.scrim').addEventListener('click', closeUwSettings);
-bindToggle('tg-uw-sfx', (on) => audio.setSfx(on));
-bindToggle('tg-uw-music', (on) => audio.setMusic(on));
-
-// Home abandons the dive. The run is over either way — the storm does not stop
-// for anyone — so it ends the run rather than silently discarding it.
-$('uw-home').addEventListener('click', () => {
-  closeUwSettings();
+// Leaving ends the run and there is no undo, so it takes a second press.
+leave.addEventListener('click', () => {
+  if (leave.dataset.sure !== 'true') {
+    leave.dataset.sure = 'true';
+    leave.textContent = 'Lose this dive and leave?';
+    return;
+  }
+  closeSettings();
   if (game.state && !game.state.outcome) game._end('loss', 'You surfaced and left the wreck.');
+});
+
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || e.repeat) return;
+  if (helpModal.dataset.on === 'true') closeHelp();
+  else if (modal.dataset.on === 'true') closeSettings();
+  else if (inRun()) openSettings();
 });
 
 // The eye stick only exists to aim movement in free 3D. On the plane the move
@@ -459,11 +488,11 @@ if (CONFIG.play.planar) $('look-stick').style.display = 'none';
 // Each ending has its own film and its own artwork. A cause with no clip —
 // winning, or quitting from the deck — goes straight to the scroll.
 const GAME_OVER = {
-  shark:  { clip: 'GameOverDueToSharkAttack.mp4',     icon: 'SHARK GO',       title: 'RUN OVER' },
-  oxygen: { clip: 'GameOverDueToOxygenDepletion.mp4', icon: '02 GO ICON',     title: 'GAME OVER' },
-  storm:  { clip: 'GameOverDueToStorm.mp4',           icon: 'STORM GO ICON',  title: 'GAME OVER' },
-  quit:   { clip: null,                               icon: 'STORM GO ICON',  title: 'GAME OVER' },
-  win:    { clip: null,                               icon: null,             title: 'YOU MADE IT' },
+  shark:  { clip: 'GameOverDueToSharkAttack.mp4',     icon: 'SHARK GO',       title: 'Game over' },
+  oxygen: { clip: 'GameOverDueToOxygenDepletion.mp4', icon: '02 GO ICON',     title: 'Game over' },
+  storm:  { clip: 'GameOverDueToStorm.mp4',           icon: 'STORM GO ICON',  title: 'Game over' },
+  quit:   { clip: null,                               icon: 'STORM GO ICON',  title: 'Game over' },
+  win:    { clip: null,                               icon: null,             title: 'You made it' },
 };
 
 // Fades up, plays, fades out. A tap cuts it short — ten seconds in front of
@@ -526,10 +555,12 @@ async function showEnd(outcome, reason, s) {
   $('end-depth').textContent = `${Math.round(s.maxDepth)} m`;
   $('end-parts').textContent = `${game.objective === 'salvage' ? s.found.size : game.goalDone}`
     + `/${game.partsTotal}`;
+  $('end-goal').textContent = { salvage: 'Parts', beacon: 'Beacons', haul: 'Crates' }[game.objective];
   $('end-time').textContent = mmss(CONFIG.run.stormSeconds - Math.max(0, s.timeLeft));
 
   if (spec.clip) await playClip(spec.clip);
   showScreen('end');
+  if (outcome === 'win') for (let i = 0; i < stars; i++) setTimeout(() => { audio.star(i); buzz(12); }, 260 + i * 220);
 }
 
 $('btn-again').addEventListener('click', () => startLevel(currentLevel));
