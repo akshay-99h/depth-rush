@@ -9,11 +9,12 @@ import * as THREE from '../vendor/three.module.js';
 import { CONFIG } from './config.js';
 import { PARTS } from './parts.js';
 import {
-  sandTexture, rockTexture, hullTexture, brassTexture,
-  suitTexture, sharkTexture, causticsTexture, glowTexture,
+  sandTexture, hullTexture, brassTexture, causticsTexture, glowTexture, bubbleTexture,
 } from './textures.js';
 import { buildBoat } from './boat.js';
 import { enemyMesh, ENEMY_TYPES } from './enemies.js';
+import { at, boulder, buildReef, fin, loft, merge, noise, wet } from './reef.js';
+import { createSea, waterReflections } from './sea.js';
 
 const W = CONFIG.world;
 const D = CONFIG.depthFade;
@@ -41,13 +42,11 @@ export function loadTextures() {
   if (TEX) return TEX;
   TEX = {
     sand: sandTexture(),
-    rock: rockTexture(),
     hull: hullTexture(),
     brass: brassTexture(),
-    suit: suitTexture(),
-    shark: sharkTexture(),
     caustics: causticsTexture(),
     glow: glowTexture(),
+    bubble: bubbleTexture(),
   };
   return TEX;
 }
@@ -57,7 +56,9 @@ export function createRenderer(canvas) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.98;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = !matchMedia('(pointer: coarse)').matches;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   return renderer;
 }
 
@@ -68,164 +69,47 @@ export function createCamera() {
 }
 
 // The scene and its lights are made once. Everything whose size depends on the
-// level — bed, surface, caustics, shafts, kelp, boulders, motes — is built by
+// level — bed, light, plants, boulders, shoals — is built by
 // buildEnvironment() and rebuilt whenever a level with different dimensions is
 // loaded. Without that split, picking a 60m-deep dive would still render the
-// 28m one.
-export function createScene() {
+// 28m one. The dressing itself lives in reef.js.
+export function createScene(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(PALETTE.shallow);
   scene.fog = new THREE.Fog(PALETTE.shallow, D.fogNearSurface, D.fogFarSurface);
 
   const sun = new THREE.DirectionalLight(0xeafaff, D.sunSurface);
   sun.position.set(6, 40, 10);
-  scene.add(sun);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 90 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.05;
+  scene.add(sun, sun.target);
   const ambient = new THREE.HemisphereLight(0xc4f0ff, 0x2f7bb0, D.ambientSurface);
   scene.add(ambient);
+  scene.environment = waterReflections(renderer);
+  scene.environmentIntensity = 0.5;
 
-  return { scene, sun, ambient };
+  return { scene, sun, ambient, sea: createSea(scene) };
 }
 
 function disposeDeep(obj) {
   obj.traverse?.((n) => {
     n.geometry?.dispose?.();
+    n.dispose?.();
     if (Array.isArray(n.material)) n.material.forEach((m) => m.dispose?.());
     else n.material?.dispose?.();
   });
 }
 
 export function buildEnvironment(scene) {
-  const tex = loadTextures();
-  const P = CONFIG.play;
-  // In 2.7D the camera looks along +Z at a fixed plane, so anything in front of
-  // that plane ends up between the lens and the diver. Scenery is pushed behind.
-  const sceneryZ = (spread) => (P.planar
-    ? P.planeZ - 3.5 - Math.random() * Math.max(6, spread * 0.5)
-    : (Math.random() - 0.5) * spread);
   for (let i = scene.children.length - 1; i >= 0; i--) {
     const c = scene.children[i];
     if (c.userData?.env) { disposeDeep(c); scene.remove(c); }
   }
   const add = (o) => { o.userData.env = true; scene.add(o); return o; };
-
-  const spanX = W.halfWidth * 2, spanZ = W.halfDepth * 2;
-  const depth = Math.abs(W.seabedY);
-
-  // The underside of the surface: a big bright ceiling you can always find by
-  // looking up, which is what makes "swim up to breathe" legible.
-  const surface = add(new THREE.Mesh(
-    new THREE.PlaneGeometry(spanX * 3, spanZ * 3, 24, 24),
-    new THREE.MeshBasicMaterial({ color: 0xa6e6ff, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
-  ));
-  surface.rotation.x = -Math.PI / 2;
-  surface.position.y = W.surfaceY;
-  const surfaceBase = surface.geometry.attributes.position.array.slice();
-
-  const floor = add(new THREE.Mesh(
-    new THREE.PlaneGeometry(spanX * 2, spanZ * 2, 1, 1),
-    new THREE.MeshStandardMaterial({ map: tex.sand, roughness: 0.95, metalness: 0 })
-  ));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = W.seabedY;
-
-  const caustics = [];
-  for (let i = 0; i < 2; i++) {
-    const m = add(new THREE.Mesh(
-      new THREE.PlaneGeometry(spanX * 2, spanZ * 2),
-      new THREE.MeshBasicMaterial({
-        map: tex.caustics.clone(), blending: THREE.AdditiveBlending,
-        transparent: true, opacity: i ? 0.16 : 0.24, depthWrite: false,
-      })
-    ));
-    m.material.map.needsUpdate = true;
-    m.rotation.x = -Math.PI / 2;
-    m.position.y = W.seabedY + 0.03 + i * 0.02;
-    m.userData.speed = i ? -0.014 : 0.022;
-    caustics.push(m);
-  }
-
-  // Shafts of light. Crossed pairs, so they read from any camera angle.
-  const shafts = add(new THREE.Group());
-  const shaftH = depth + 4;
-  for (let i = 0; i < 16; i++) {
-    const g = new THREE.Group();
-    const wdt = 1.6 + Math.random() * 3.0;
-    const mat = new THREE.MeshBasicMaterial({
-      map: tex.glow, color: 0xbdf0ff, blending: THREE.AdditiveBlending,
-      transparent: true, opacity: 0.09, depthWrite: false,
-    });
-    for (let k = 0; k < 2; k++) {
-      const p = new THREE.Mesh(new THREE.PlaneGeometry(wdt, shaftH), mat);
-      p.rotation.y = k * Math.PI / 2;
-      g.add(p);
-    }
-    g.position.set((Math.random() - 0.5) * spanX * 1.1, W.surfaceY - shaftH / 2, (Math.random() - 0.5) * spanZ * 1.1);
-    g.userData = { phase: Math.random() * Math.PI * 2, mat };
-    shafts.add(g);
-  }
-
-  // Suspended particulate. Sprites, so they face the camera from any angle.
-  const motes = add(new THREE.Group());
-  for (let i = 0; i < 170; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: tex.glow, color: 0xcdf2f5, transparent: true,
-      opacity: 0.10 + Math.random() * 0.2, depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }));
-    s.position.set((Math.random() - 0.5) * spanX * 1.1, W.seabedY + Math.random() * (depth + 2), (Math.random() - 0.5) * spanZ * 1.1);
-    const sc = 0.06 + Math.random() * 0.16;
-    s.scale.set(sc, sc, 1);
-    s.userData = { drift: 0.08 + Math.random() * 0.3, sway: Math.random() * Math.PI * 2 };
-    motes.add(s);
-  }
-
-  // Kelp: crossed blades rooted on the bed, so they have volume from any angle.
-  const kelp = [];
-  const kelpCount = Math.round(spanX * spanZ / 22);
-  for (let i = 0; i < kelpCount; i++) {
-    const h = 3.5 + Math.random() * 7;
-    const geo = new THREE.PlaneGeometry(0.34 + Math.random() * 0.24, h, 1, 8);
-    geo.translate(0, h / 2, 0);
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x2e8f6b, roughness: 0.9, metalness: 0,
-      side: THREE.DoubleSide, transparent: true, opacity: 0.92,
-    });
-    const g = add(new THREE.Group());
-    const blades = [];
-    for (let k = 0; k < 2; k++) {
-      const m = new THREE.Mesh(geo.clone(), mat);
-      m.rotation.y = k * Math.PI / 2;
-      g.add(m);
-      blades.push(m);
-    }
-    g.position.set((Math.random() - 0.5) * spanX, W.seabedY - 0.2, sceneryZ(spanZ));
-    g.userData.env = true;
-    g.userData.blades = blades;
-    g.userData.base = geo.attributes.position.array.slice();
-    g.userData.height = h;
-    g.userData.phase = Math.random() * Math.PI * 2;
-    g.userData.amp = 0.35 + Math.random() * 0.5;
-    kelp.push(g);
-  }
-
-  // Scenery boulders scattered over the bed for parallax and landmarks.
-  const backdrop = add(new THREE.Group());
-  const colliders = [];
-  for (let i = 0; i < Math.round(spanX * spanZ / 36); i++) {
-    const s = 1.4 + Math.random() * 3.2;
-    const b = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(s, 0),
-      new THREE.MeshStandardMaterial({ color: 0x4a7d99, roughness: 1, metalness: 0 })
-    );
-    b.position.set((Math.random() - 0.5) * spanX * 1.15, W.seabedY + s * 0.35 - 0.6, sceneryZ(spanZ * 1.15));
-    b.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    backdrop.add(b);
-    // Scenery is what the trailing camera actually clips through, so it is
-    // handed back as sphere colliders for the camera to pull in against.
-    colliders.push({ x: b.position.x, y: b.position.y, z: b.position.z, r: s * 0.9 });
-  }
-
-  return { motes, caustics, shafts, kelp, backdrop, floor, surface, surfaceBase, colliders };
+  return buildReef(scene, add, loadTextures());
 }
 
 /* ----------------------------------------------------------------- meshes */
@@ -234,77 +118,84 @@ const mat = {
   hull: () => new THREE.MeshStandardMaterial({ map: loadTextures().hull, roughness: 0.55, metalness: 0.15 }),
   paint: (color, rough = 0.5) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.1 }),
   brass: () => new THREE.MeshStandardMaterial({ map: loadTextures().brass, roughness: 0.32, metalness: 0.85, emissive: 0x3a2200, emissiveIntensity: 0.35 }),
-  suit: () => new THREE.MeshStandardMaterial({ map: loadTextures().suit, roughness: 0.8, metalness: 0.05, color: 0x9fd0dd, emissive: 0x0b2531, emissiveIntensity: 0.9 }),
-  rock: () => new THREE.MeshStandardMaterial({ map: loadTextures().rock, roughness: 1, metalness: 0.02 }),
-  shark: () => new THREE.MeshStandardMaterial({ map: loadTextures().shark, roughness: 0.62, metalness: 0.08 }),
   steel: (color = 0xb9c7cc) => new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.7 }),
   // pickups read at a distance even outside the lamp's reach
   lit: (color, glow = 0.55) => new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.45, emissive: color, emissiveIntensity: glow }),
   glass: (color = 0x7fe4ff) => new THREE.MeshStandardMaterial({ color, roughness: 0.08, metalness: 0.2, emissive: color, emissiveIntensity: 0.5, transparent: true, opacity: 0.75 }),
 };
 
+// A diver in a dark suit with bright panels, built lying along +X. The legs hang
+// from the hips as `finIndex` groups so the sim can kick them.
 function diverMesh() {
   const g = new THREE.Group();
-  const suit = mat.suit();
+  const cloth = (o) => wet(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05, ...o }), { caustic: 0.8 });
+  const add = (parent, list, o) => { const m = new THREE.Mesh(merge(list), cloth(o)); m.castShadow = true; parent.add(m); return m; };
+  const SUIT = '#27465f', TRIM = '#ff7a2f', PANEL = '#38678a';
+  const band = (x, y, z) => (y > -0.05 && y < 0.0 && Math.abs(z) > 0.1 ? TRIM : x > 0.08 && y > 0 ? PANEL : SUIT);
 
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.23, 0.46, 6, 12), suit);
-  torso.rotation.z = Math.PI / 2;
-  g.add(torso);
+  add(g, [
+    [loft([[-0.5, 0.13, 0.17], [-0.36, 0.165, 0.2], [-0.16, 0.155, 0.185], [0.06, 0.19, 0.225], [0.24, 0.2, 0.25], [0.36, 0.15, 0.2], [0.44, 0.085, 0.09], [0.5, 0.08, 0.08]], 20), band],
+    // hood and jaw
+    [loft([[0.44, 0.07, 0.07], [0.5, 0.13, 0.12, 0.02], [0.6, 0.168, 0.15, 0.04], [0.7, 0.155, 0.14, 0.045], [0.78, 0.09, 0.09, 0.03], [0.81, 0.01, 0.01, 0.02]], 18), SUIT],
+    // jacket harness
+    [new THREE.TorusGeometry(0.2, 0.028, 8, 24), '#11181f', at(0.14, 0, 0, 0, Math.PI / 2, 0, 1.18, 1, 1)],
+    [new THREE.TorusGeometry(0.17, 0.03, 8, 24), '#11181f', at(-0.24, 0, 0, 0, Math.PI / 2, 0, 1.18, 1, 1)],
+    [new THREE.BoxGeometry(0.2, 0.09, 0.13), TRIM, at(0.02, -0.19, 0.12)],
+    [new THREE.BoxGeometry(0.2, 0.09, 0.13), TRIM, at(0.02, -0.19, -0.12)],
+  ]);
 
-  const hips = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.3, 6, 10), suit);
-  hips.rotation.z = Math.PI / 2;
-  hips.position.set(-0.5, -0.03, 0);
-  g.add(hips);
-
-  // Head, hood and mask.
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), suit);
-  head.position.set(0.55, 0.06, 0);
-  g.add(head);
-  const mask = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.3), mat.glass(0x8ff0ff));
-  mask.position.set(0.68, 0.08, 0);
+  // Air: one tall cylinder, valve and hose.
+  add(g, [
+    [new THREE.CapsuleGeometry(0.125, 0.5, 8, 20), (x) => (x > 0.14 ? '#e9eef0' : '#ffc02e'), at(-0.1, 0.29, 0, 0, 0, Math.PI / 2)],
+    [new THREE.CylinderGeometry(0.045, 0.055, 0.12, 12), '#c8d0d4', at(0.31, 0.29, 0, 0, 0, Math.PI / 2)],
+    [new THREE.CylinderGeometry(0.03, 0.03, 0.16, 10), '#20282e', at(0.34, 0.29, 0, Math.PI / 2)],
+  ], { metalness: 0.55, roughness: 0.28 });
+  const hose = new THREE.CatmullRomCurve3([[0.34, 0.3, 0.06], [0.42, 0.28, 0.2], [0.62, 0.12, 0.22], [0.78, -0.02, 0.12], [0.8, -0.03, 0.03]].map((q) => new THREE.Vector3(...q)));
+  add(g, [
+    [new THREE.TubeGeometry(hose, 20, 0.02, 8), '#0d1216'],
+    [new THREE.CylinderGeometry(0.055, 0.06, 0.07, 16), '#20282e', at(0.82, -0.03, 0, 0, 0, Math.PI / 2)],
+    [new THREE.TorusGeometry(0.12, 0.024, 8, 24), TRIM, at(0.745, 0.075, 0, 0, Math.PI / 2, 0, 1.05, 0.72, 1)],
+    [new THREE.TorusGeometry(0.158, 0.016, 6, 24), '#0d1216', at(0.66, 0.07, 0, 0, Math.PI / 2, 0, 1, 1, 1)],
+  ]);
+  const mask = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 14), new THREE.MeshPhysicalMaterial({ color: 0x1b6f8f, roughness: 0.05, metalness: 0.3, clearcoat: 1, emissive: 0x1a6d86, emissiveIntensity: 0.45 }));
+  mask.scale.set(0.42, 0.72, 1.04);
+  mask.position.set(0.755, 0.075, 0);
   g.add(mask);
-  const reg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), mat.steel(0x2b3d44));
-  reg.rotation.z = Math.PI / 2;
-  reg.position.set(0.66, -0.08, 0);
-  g.add(reg);
 
-  // Twin tank, banded, with a hose looping to the regulator.
-  const tank = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.4, 6, 10), mat.steel(0x2fbfae));
-  tank.rotation.z = Math.PI / 2;
-  tank.position.set(-0.16, 0.2, -0.16);
-  g.add(tank);
-  const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8), mat.steel(0xd8b25c));
-  valve.position.set(0.14, 0.28, -0.16);
-  g.add(valve);
-  const hose = new THREE.Mesh(
-    new THREE.TorusGeometry(0.2, 0.028, 6, 16, Math.PI * 1.1),
-    mat.paint(0x14262c, 0.9)
-  );
-  hose.rotation.set(0, 0, -0.6);
-  hose.position.set(0.36, 0.14, -0.1);
-  g.add(hose);
+  for (const side of [1, -1]) {
+    // One arm reaches ahead with the torch, the other rests by the hip.
+    const lead = side === 1;
+    const arm = (points, r) => { const c = new THREE.CatmullRomCurve3(points.map((q) => new THREE.Vector3(...q))); return new THREE.TubeGeometry(c, 14, r, 10); };
+    const path = lead ? [[0.27, -0.04, 0.2], [0.42, -0.2, 0.3], [0.66, -0.25, 0.24], [0.86, -0.2, 0.17]] : [[0.27, -0.04, -0.2], [0.06, -0.2, -0.29], [-0.16, -0.24, -0.27], [-0.36, -0.2, -0.2]];
+    const hand = path[3];
+    add(g, [
+      [arm(path, 0.062), (x) => (lead ? x > 0.7 : x < -0.22) ? '#11181f' : (lead ? x > 0.44 && x < 0.5 : x < 0 && x > -0.06) ? TRIM : SUIT],
+      [new THREE.SphereGeometry(0.082, 12, 10), SUIT, at(0.27, -0.04, side * 0.2)],
+      [new THREE.SphereGeometry(0.07, 12, 10), '#11181f', at(hand[0], hand[1], hand[2], 0, 0, 0, 1.2, 0.85, 0.9)],
+    ]);
 
-  // Arms swept back, legs with fins. Fins are tagged so the sim can kick them.
-  let finIndex = 0;
-  for (const z of [0.22, -0.22]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.34, 4, 8), suit);
-    arm.rotation.z = Math.PI / 2.6;
-    arm.position.set(0.16, -0.12, z);
-    g.add(arm);
-
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.4, 4, 8), suit);
-    leg.rotation.z = Math.PI / 2;
-    leg.position.set(-0.85, -0.05, z * 0.55);
+    const leg = new THREE.Group();
+    leg.position.set(-0.46, -0.02, side * 0.1);
+    leg.userData.finIndex = lead ? 0 : 1;
+    add(leg, [
+      [loft([[0.04, 0.1, 0.095], [-0.14, 0.108, 0.1], [-0.34, 0.078, 0.076, -0.01], [-0.42, 0.074, 0.072, -0.012], [-0.54, 0.08, 0.074, 0], [-0.76, 0.046, 0.046, 0.012]], 14), (x) => (x > -0.42 && x < -0.34 ? TRIM : SUIT)],
+      [loft([[-0.7, 0.055, 0.055, 0.01], [-0.8, 0.07, 0.066, 0], [-0.92, 0.05, 0.075, -0.012]], 12), '#11181f'],
+    ]);
+    const blade = add(leg, [
+      [fin([[0, -0.07], [-0.32, -0.13], [-0.62, -0.17], [-0.6, 0], [-0.62, 0.17], [-0.32, 0.13], [0, 0.07]], 0.022), (x) => (x < -0.5 ? '#ffd23e' : '#ff7a2f'), at(0, 0, 0, Math.PI / 2, 0, 0)],
+      [new THREE.CylinderGeometry(0.012, 0.018, 0.5, 6), '#c24d12', at(-0.26, 0.02, 0.09, 0, 0, Math.PI / 2)],
+      [new THREE.CylinderGeometry(0.012, 0.018, 0.5, 6), '#c24d12', at(-0.26, 0.02, -0.09, 0, 0, Math.PI / 2)],
+    ]);
+    blade.position.set(-0.9, -0.01, 0);
+    leg.userData.blade = blade;
     g.add(leg);
-
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.62, 4), mat.paint(0x2ea89b, 0.7));
-    fin.rotation.z = Math.PI / 2;
-    fin.scale.set(1, 1, 0.42);
-    fin.position.set(-1.32, -0.05, z * 0.55);
-    fin.userData.finIndex = finIndex++;
-    g.add(fin);
   }
 
+  add(g, [[new THREE.CylinderGeometry(0.042, 0.055, 0.2, 14), '#252d33', at(0.96, -0.2, 0.17, 0, 0, -Math.PI / 2)]], { metalness: 0.6, roughness: 0.3 });
+  const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.046, 16), new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false }));
+  bulb.position.set(1.065, -0.2, 0.17);
+  bulb.rotation.y = Math.PI / 2;
+  g.add(bulb);
   return g;
 }
 
@@ -390,21 +281,25 @@ function partMesh(id) {
   return g;
 }
 
-// Irregular boulder: an icosahedron with its vertices pushed around, so no two
-// rocks in a run share a silhouette.
+// A boulder worth drilling: paler than the scenery, crusted with barnacles, with
+// blue crystal showing through so it can be told apart at a glance.
 function rockMesh(seedIndex = 0) {
-  const geo = new THREE.IcosahedronGeometry(0.95, 1);
-  const pos = geo.attributes.position;
-  let s = 1013 + seedIndex * 7717;
-  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i).multiplyScalar(0.78 + rnd() * 0.44);
-    pos.setXYZ(i, v.x, v.y, v.z * 0.75);
+  const g = boulder(seedIndex + 20, 7, 1.15);
+  const pale = new THREE.Color('#a59a86'), dark = new THREE.Color('#5d564c'), c = new THREE.Color();
+  const p = g.attributes.position, n = g.attributes.normal, bits = [], gems = [];
+  for (let i = 0; i < p.count; i += 7) {
+    const h = noise(i * 0.37, seedIndex, 3), k = noise(i * 0.91, seedIndex, 8);
+    if (h < 0.8 && k < 0.9) continue;
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)));
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)), q, new THREE.Vector3(1, 1, 1));
+    if (k > 0.9) { if (gems.length < 9) gems.push([new THREE.ConeGeometry(0.075, 0.34 + h * 0.2, 5), '#8ff2ff', m]); }
+    else if (bits.length < 34) bits.push([new THREE.CylinderGeometry(0.025, 0.055, 0.06, 7), '#e8dfcc', m]);
   }
-  geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, mat.rock());
-  m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+  const body = merge([[g, (x, y, z) => c.copy(dark).lerp(pale, noise(x * 2.6 + seedIndex, y * 2.6, z * 2.6))], ...bits]);
+  const m = new THREE.Mesh(body, wet(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { grain: 0.9 }));
+  m.castShadow = m.receiveShadow = true;
+  if (gems.length) m.add(new THREE.Mesh(merge(gems), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.1, emissive: 0x2fb9dc, emissiveIntensity: 0.75, flatShading: true })));
+  m.rotation.set(seedIndex * 0.7, seedIndex * 1.9, seedIndex * 0.4);
   return m;
 }
 
@@ -425,14 +320,18 @@ function tankMesh() {
 }
 
 function finsMesh() {
-  const g = new THREE.Group();
-  for (const z of [0.12, -0.12]) {
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.6, 4), mat.lit(0x5b8dff, 0.45));
-    fin.scale.set(1, 1, 0.35);
-    fin.rotation.z = 0.35;
-    fin.position.set(z * 1.4, 0, z);
-    g.add(fin);
+  const g = new THREE.Group(), list = [];
+  for (const s of [1, -1]) {
+    const m = (x, y, z, rz = 0) => at(s * 0.19, 0, s * 0.06, 0, 0, s * -0.16).multiply(at(x, y, z, 0, 0, rz));
+    list.push([fin([[-0.09, 0.05], [-0.16, 0.4], [-0.19, 0.68], [0, 0.63], [0.19, 0.68], [0.16, 0.4], [0.09, 0.05]], 0.04), (x, y) => (y > 0.5 ? '#ffe27a' : '#3f8cff'), m(0, 0, 0)]);
+    list.push([new THREE.CapsuleGeometry(0.1, 0.16, 6, 14), '#1a2c48', m(0, -0.08, 0.03)]);
+    for (const k of [-0.1, 0.1]) list.push([new THREE.CylinderGeometry(0.014, 0.02, 0.5, 8), '#9cc6ff', m(k, 0.32, 0.03, k * -0.9)]);
   }
+  g.add(new THREE.Mesh(merge(list), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: 0x2a63c8, emissiveIntensity: 0.35 })));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: loadTextures().glow, color: 0x5fa0ff, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.28, depthWrite: false }));
+  halo.scale.set(1.8, 1.8, 1);
+  halo.position.y = 0.2;
+  g.add(halo);
   return g;
 }
 
@@ -535,7 +434,27 @@ export const MESHES = {
 // reveals what is in it. Floodlight pickups widen its reach.
 export function makeDiverLamp() {
   const light = new THREE.PointLight(0xffe6b0, 9, 11, 1.6);
-  light.position.set(1.1, 0.15, 0.6);
+  light.position.set(1.25, 0.05, 0.75);
+
+  // The torch itself: a beam you can see, and the pool of light it throws.
+  const spot = new THREE.SpotLight(0xfff0cc, 60, 17, 0.42, 0.7, 1.5);
+  spot.position.set(-0.2, -0.25, -0.58);
+  spot.target.position.set(8, -1.2, -1.6);
+  light.add(spot, spot.target);
+  const cone = new THREE.ConeGeometry(1.55, 6.5, 28, 1, true);
+  cone.translate(0, -3.25, 0);
+  cone.rotateZ(Math.PI / 2);
+  const beam = new THREE.Mesh(cone, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { power: { value: 0.3 } },
+    vertexShader: 'varying float k; varying vec3 n,v; void main(){ k=position.x/6.5; vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); v=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'uniform float power; varying float k; varying vec3 n,v; void main(){ float e=pow(abs(dot(normalize(n),normalize(v))),1.6); gl_FragColor=vec4(1.,.93,.76,e*pow(1.-k,1.8)*power); }',
+  }));
+  beam.position.set(-0.18, -0.25, -0.58);
+  beam.rotation.z = -0.1;
+  light.add(beam);
+  light.userData.beam = beam.material.uniforms.power;
+  light.userData.spot = spot;
   return light;
 }
 

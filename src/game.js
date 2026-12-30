@@ -63,18 +63,14 @@ function aimAlong(obj, x, y, z) {
 }
 
 export class Game {
-  constructor({ scene, camera, sun, ambient, moveStick, lookStick, panStick, boatLook,
+  constructor({ scene, camera, sun, ambient, sea, moveStick, lookStick, panStick, boatLook,
                 tilt, audio, minimap, hooks = {} }) {
     this.scene = scene;
     this.camera = camera;
     this.sun = sun;
     this.ambient = ambient;
-    this.motes = new THREE.Group();
-    this.caustics = [];
-    this.shafts = [];
-    this.kelp = [];
-    this.surface = null;
-    this.surfaceBase = null;
+    this.sea = sea;
+    this.env = null;
     this.colliders = [];
     this.move = moveStick;
     this.look = lookStick;
@@ -98,6 +94,10 @@ export class Game {
 
     this.lamp = makeDiverLamp();
     this.diver.add(this.lamp);
+
+    // Soft light from the camera's side, so the diver never turns into a shadow.
+    this.fill = new THREE.PointLight(0xbfe6ff, 0, 11, 1.3);
+    scene.add(this.fill);
 
     // Oxygen reads off a bar pinned above the diver. It billboards to the camera
     // so it stays legible from any angle.
@@ -133,12 +133,7 @@ export class Game {
 
   // Swapped in whenever a level with different dimensions is loaded.
   setEnvironment(env) {
-    this.motes = env.motes;
-    this.caustics = env.caustics ?? [];
-    this.shafts = env.shafts?.children ?? [];
-    this.kelp = env.kelp ?? [];
-    this.surface = env.surface;
-    this.surfaceBase = env.surfaceBase;
+    this.env = env;
     this.colliders = env.colliders ?? [];
   }
 
@@ -166,11 +161,10 @@ export class Game {
   // Exhaust bubbles, from a recycled pool — no allocation per frame.
   _makeBubbles() {
     const g = new THREE.Group();
-    const tex = loadTextures().glow;
+    const tex = loadTextures().bubble;
     for (let i = 0; i < 30; i++) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: tex, color: 0xdff6ff, transparent: true, opacity: 0,
-        depthWrite: false, blending: THREE.AdditiveBlending,
+        map: tex, color: 0xe6f8ff, transparent: true, opacity: 0, depthWrite: false,
       }));
       s.userData = { life: 0, ttl: 0, speed: 0, sway: 0, size: 0.2 };
       g.add(s);
@@ -200,7 +194,7 @@ export class Game {
       s.position.y += u.speed * dt;
       s.position.x += Math.sin(u.sway + u.life * 5) * 0.35 * dt;
       s.position.z += Math.cos(u.sway + u.life * 4) * 0.3 * dt;
-      s.material.opacity = Math.sin(t * Math.PI) * 0.5;
+      s.material.opacity = Math.sin(t * Math.PI) * 0.85;
       const sc = u.size * (0.7 + t * 0.6);
       s.scale.set(sc, sc, 1);
     }
@@ -544,10 +538,15 @@ export class Game {
     const swing = Math.sin(s.kick) * 0.32 * (0.25 + effort);
     for (const child of this.diver.children) {
       if (child.userData.finIndex === undefined) continue;
-      child.rotation.z = Math.PI / 2 + swing * (child.userData.finIndex ? 1 : -1);
+      const beat = swing * (child.userData.finIndex ? 1 : -1);
+      child.rotation.z = beat;
+      // The blade lags the leg, which is what makes a kick look like it is in water.
+      child.userData.blade.rotation.z = Math.sin(s.kick - 1.1) * 0.55 * (0.25 + effort) * (child.userData.finIndex ? 1 : -1);
     }
 
     this.lamp.distance = 12 + s.lightStacks * CONFIG.floodlight.radiusBonus;
+    this.lamp.userData.beam.value = 0.1 + 0.26 * s.depthT + s.lightStacks * 0.05;
+    this.lamp.userData.spot.distance = 17 + s.lightStacks * 3;
     this.lamp.intensity = 7 + 3 * clamp(s.oxygen / CONFIG.oxygen.max, 0.25, 1) + s.lightStacks * 2;
 
     // --- oxygen: break the surface and you breathe ---
@@ -903,6 +902,8 @@ export class Game {
     const cx = this.boat.position.x;
     this.camera.position.set(cx - 9, 4.5, 13);
     this.camera.lookAt(cx + 1, 1.2, 0);
+    this.sea?.update(this.camera, this.scene.fog.color, 0.25);
+    this.env?.update(this.clock + this.outro, 0, 0);
     updateBoat(this.boat, this.clock + this.outro, 0);
   }
 
@@ -953,7 +954,7 @@ export class Game {
 
     // Where the diver lands on screen, so the DOM oxygen badge can ride with
     // them. Normalised 0..1 from the top-left; `behind` means off-camera.
-    _tmp.set(p.x, p.y + 0.95, p.z).project(this.camera);
+    _tmp.set(p.x, p.y + 1.45, p.z).project(this.camera);
     s.screen = {
       x: (_tmp.x * 0.5 + 0.5),
       y: (-_tmp.y * 0.5 + 0.5),
@@ -995,40 +996,16 @@ export class Game {
     this.ambient.intensity = lerp(DF.ambientSurface, DF.ambientDeep, murk);
     this.sun.intensity = lerp(DF.sunSurface, DF.sunDeep, murk);
 
-    // --- ambient life ---
-    for (const m of this.motes.children) {
-      m.position.y += m.userData.drift * dt;
-      m.position.x += Math.sin(this.clock * 0.6 + m.userData.sway) * 0.12 * dt;
-      if (m.position.y > W.surfaceY) m.position.y = W.seabedY;
-    }
-    for (const c of this.caustics) {
-      c.material.map.offset.x += c.userData.speed * dt;
-      c.material.map.offset.y += c.userData.speed * 0.6 * dt;
-    }
-    for (const sh of this.shafts) {
-      sh.userData.mat.opacity = (0.08 + 0.05 * (0.5 + 0.5 * Math.sin(this.clock * 0.5 + sh.userData.phase))) * (1 - late * 0.7);
-    }
-    for (const k of this.kelp) {
-      const { blades, base, height, phase, amp } = k.userData;
-      for (const blade of blades) {
-        const pos = blade.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          const y = base[i * 3 + 1];
-          const t = y / height;                    // rooted at the bed, loose at the tip
-          pos.setX(i, base[i * 3] + Math.sin(this.clock * 0.9 + phase + t * 2.2) * amp * t * t);
-        }
-        pos.needsUpdate = true;
-      }
-    }
-    // gentle swell on the underside of the surface
-    if (this.surface && this.surfaceBase) {
-      const pos = this.surface.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const bx = this.surfaceBase[i * 3], by = this.surfaceBase[i * 3 + 1];
-        pos.setZ(i, Math.sin(bx * 0.18 + this.clock * 0.8) * 0.28 + Math.sin(by * 0.15 + this.clock * 0.6) * 0.22);
-      }
-      pos.needsUpdate = true;
-    }
+    this.scene.environmentIntensity = lerp(0.6, 0.24, murk);
+    this.fill.intensity = this.mode === 'dive' ? lerp(2, 9, murk) : 0;
+    this.fill.position.set(p.x - 1, p.y + 2.2, p.z + 4.5);
+
+    // Shadows only cover the water around whoever we are watching.
+    const fx = this.mode === 'dive' ? p.x : W.boatX, fy = this.mode === 'dive' ? p.y - 4 : W.boatY;
+    this.sun.position.set(fx + 9, fy + 40, 12);
+    this.sun.target.position.set(fx, fy, -3);
+
+    this.env?.update(this.clock, late, murk);
     this._updateBubbles(dt);
     this._updateFlyups(dt);
 
@@ -1090,7 +1067,11 @@ export class Game {
       _look.set(fx, W.boatY + (scouting ? -1.2 : 1.1), fz);
       this.camera.lookAt(_look);
     }
+    this.sea?.update(this.camera, this.scene.fog.color, this._storm());
   }
+
+  // The weather over the boat, 0 (clear) to 1 (storm overhead).
+  _storm() { return clamp(1.05 - this.state.timeLeft / CONFIG.run.stormSeconds, 0, 1); }
 
   /* ------------------------------------------------------------- readouts */
 
